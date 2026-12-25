@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 448" data-scale="64" fill="none" stroke-width="6">
+  <polygon class="zone" points="32.0,32.0 416.0,32.0 416.0,416.0 32.0,416.0" data-floor="pasto" data-ceiling="piedra" />
+  <polygon points="32.0,32.0 416.0,32.0 416.0,416.0 32.0,416.0" stroke="#40a050" />
+  <circle class="ancla" data-lado="N" cx="224.0" cy="83.2" r="8" />
+  <circle class="ancla" data-lado="S" cx="224.0" cy="364.8" r="8" />
+  <circle class="ancla" data-lado="O" cx="83.2" cy="224.0" r="8" />
+  <circle class="ancla" data-lado="E" cx="364.8" cy="224.0" r="8" />
+  <circle id="player" cx="224.0" cy="364.8" r="12" data-angle="-90" />
+<polyline points="166.5,161.5 206.8,161.5 206.8,201.8 166.5,201.8 166.5,161.5" stroke="#40a050" /><polyline points="115.0,300.3 177.5,300.3" stroke="#40a050" /><polyline points="267.1,300.3 329.6,300.3" stroke="#40a050" /><circle class="spawn" data-kind="enemigo" r="8" cx="366.7" cy="83.6" /><circle class="spawn" data-kind="objeto" r="8" cx="113.6" cy="137.4" /><circle class="portal" cx="224.0" cy="83.2" r="26" data-target="cuadrado_grande.svg" data-x="480.0" data-y="876.8" data-angle="-90" /></svg>

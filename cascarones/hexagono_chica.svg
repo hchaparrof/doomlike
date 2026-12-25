@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 448" data-scale="64" fill="none" stroke-width="6">
+  <polygon class="zone" points="128.0,32.0 320.0,32.0 416.0,224.0 320.0,416.0 128.0,416.0 32.0,224.0" data-floor="piedra" data-ceiling="madera"/>
+  <polygon points="128.0,32.0 320.0,32.0 416.0,224.0 320.0,416.0 128.0,416.0 32.0,224.0" stroke="#8a8a8a"/>
+  <circle class="ancla" data-lado="N" cx="224.0" cy="83.2" r="8"/>
+  <circle class="ancla" data-lado="S" cx="224.0" cy="364.8" r="8"/>
+  <circle class="ancla" data-lado="O" cx="83.2" cy="224.0" r="8"/>
+  <circle class="ancla" data-lado="E" cx="364.8" cy="224.0" r="8"/>
+  <circle id="player" cx="224.0" cy="364.8" r="12" data-angle="-90"/>
+</svg>

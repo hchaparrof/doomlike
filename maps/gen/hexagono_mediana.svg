@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 704 704" data-scale="64" fill="none" stroke-width="6">
+  <polygon class="zone" points="192.0,32.0 512.0,32.0 672.0,352.0 512.0,672.0 192.0,672.0 32.0,352.0" data-floor="pasto" data-ceiling="piedra" />
+  <polygon points="192.0,32.0 512.0,32.0 672.0,352.0 512.0,672.0 192.0,672.0 32.0,352.0" stroke="#40a050" />
+  <circle class="ancla" data-lado="N" cx="352.0" cy="83.2" r="8" />
+  <circle class="ancla" data-lado="S" cx="352.0" cy="620.8" r="8" />
+  <circle class="ancla" data-lado="O" cx="83.2" cy="352.0" r="8" />
+  <circle class="ancla" data-lado="E" cx="620.8" cy="352.0" r="8" />
+  <circle id="player" cx="352.0" cy="620.8" r="12" data-angle="-90" />
+<polyline points="475.5,264.3 425.4,264.3 425.4,214.1 475.5,214.1 475.5,264.3" stroke="#40a050" /><polyline points="370.9,500.5 397.4,473.9 424.0,500.5 397.4,527.1 370.9,500.5" stroke="#40a050" /><polyline points="338.5,400.5 258.5,400.5 258.5,320.4" stroke="#40a050" /><polyline points="173.7,304.8 173.7,412.9" stroke="#40a050" /><polyline points="261.5,216.7 223.7,178.9 261.5,141.0 299.4,178.9 261.5,216.7" stroke="#40a050" /><polyline points="494.3,388.7 447.9,388.7 447.9,342.3 494.3,342.3 494.3,388.7" stroke="#40a050" /><circle class="spawn" data-kind="enemigo" r="8" cx="535.4" cy="228.0" /><circle class="spawn" data-kind="enemigo" r="8" cx="478.5" cy="157.4" /><circle class="spawn" data-kind="enemigo" r="8" cx="338.8" cy="76.8" /><circle class="spawn" data-kind="objeto" r="8" cx="557.1" cy="362.6" /><circle class="portal" cx="352.0" cy="83.2" r="26" data-target="nichos_chica.svg" data-x="224.0" data-y="364.8" data-angle="-90" /></svg>

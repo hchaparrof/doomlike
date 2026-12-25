@@ -7,6 +7,8 @@ from dataclasses import dataclass
 import numpy as np
 
 NUM = r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?"
+PASO = 0.35             # largo aproximado (metros) de cada tramo de una curva
+ARGS = dict(M=2, L=2, H=1, V=1, C=6, S=4, Q=4, T=2, A=7, Z=0)
 
 
 @dataclass
@@ -48,60 +50,134 @@ def transform_matrix(text):
     return m
 
 
-def path_lines(d):
-    """Solo comandos rectos: M, L, H, V, Z (absolutos y relativos)."""
+def bezier(pts, paso):
+    """Puntos (sin el inicial) de una Bézier de cualquier grado."""
+    pts = np.array(pts, float)
+    largo = np.linalg.norm(np.diff(pts, axis=0), axis=1).sum()
+    n = max(4, math.ceil(largo / paso))
+    res = []
+    for t in np.linspace(0, 1, n + 1)[1:]:
+        q = pts
+        while len(q) > 1:
+            q = q[:-1] * (1 - t) + q[1:] * t
+        res.append((float(q[0, 0]), float(q[0, 1])))
+    return res
+
+
+def arco(p, q, rx, ry, giro, grande, barrido, paso):
+    """Arco elíptico de SVG (parámetros de extremos -> centro)."""
+    p, q = np.array(p, float), np.array(q, float)
+    rx, ry = abs(rx), abs(ry)
+    if rx == 0 or ry == 0 or np.allclose(p, q):
+        return [(float(q[0]), float(q[1]))]
+    c, s = math.cos(math.radians(giro)), math.sin(math.radians(giro))
+    rot = np.array([[c, -s], [s, c]])
+    x, y = rot.T @ (p - q) / 2
+    k = (x / rx) ** 2 + (y / ry) ** 2
+    if k > 1:                       # radios demasiado pequeños: se agrandan
+        rx, ry = rx * math.sqrt(k), ry * math.sqrt(k)
+    den = (rx * y) ** 2 + (ry * x) ** 2
+    f = math.sqrt(max(0.0, (rx * ry) ** 2 - den) / den)
+    if bool(grande) == bool(barrido):
+        f = -f
+    cx, cy = f * rx * y / ry, -f * ry * x / rx
+    centro = rot @ (cx, cy) + (p + q) / 2
+    a0 = math.atan2((y - cy) / ry, (x - cx) / rx)
+    da = math.atan2((-y - cy) / ry, (-x - cx) / rx) - a0
+    if barrido and da < 0:
+        da += math.tau
+    elif not barrido and da > 0:
+        da -= math.tau
+    n = max(2, math.ceil(abs(da) * max(rx, ry) / paso), math.ceil(abs(da) / (math.pi / 8)))
+    res = [centro + rot @ (rx * math.cos(a), ry * math.sin(a))
+           for a in a0 + da * np.arange(1, n) / n]
+    return [(float(v[0]), float(v[1])) for v in res] + [(float(q[0]), float(q[1]))]
+
+
+def path_lines(d, paso):
+    """Comandos M L H V C S Q T A Z, absolutos y relativos. Las curvas se trocean."""
     tokens = re.findall(rf"[A-Za-z]|{NUM}", d)
-    lines, pts, cmd, i = [], [], None, 0
+    lines, pts, i, cmd = [], [], 0, None
     pos = start = (0.0, 0.0)
+    ctrl, previo = None, ""
     while i < len(tokens):
         if tokens[i].isalpha():
             cmd = tokens[i]
             i += 1
-            if cmd in "Zz":
-                pts.append(start)
-                pos = start
-                continue
         c = cmd.upper()
-        if c not in "MLHV":
-            raise ValueError(f"Comando de path no soportado: {cmd} (usa solo rectas)")
-        rel = cmd.islower()
-        x, y = pos
-        if c == "H":
-            x = float(tokens[i]) + (x if rel else 0)
-            i += 1
-        elif c == "V":
-            y = float(tokens[i]) + (y if rel else 0)
-            i += 1
-        else:
-            x = float(tokens[i]) + (pos[0] if rel else 0)
-            y = float(tokens[i + 1]) + (pos[1] if rel else 0)
-            i += 2
-        pos = (x, y)
-        if c == "M":
-            if pts:
+        if c not in ARGS:
+            raise ValueError(f"Comando de path no soportado: {cmd}")
+        v = [float(t) for t in tokens[i:i + ARGS[c]]]
+        i += ARGS[c]
+        ox, oy = pos if cmd.islower() else (0.0, 0.0)
+        abs_ = lambda k: (v[k] + ox, v[k + 1] + oy)
+        nuevo = None
+        if c == "Z":
+            pts.append(start)
+            pos = start
+        elif c == "M":
+            if len(pts) > 1:
                 lines.append(pts)
-            pts, start = [pos], pos
-            cmd = "l" if rel else "L"  # pares extra tras M son líneas
+            pos = start = abs_(0)
+            pts = [pos]
+            cmd = "l" if cmd.islower() else "L"
         else:
-            pts.append(pos)
-    if pts:
+            if c == "H":
+                fin, tramo = (v[0] + ox, pos[1]), None
+            elif c == "V":
+                fin, tramo = (pos[0], v[0] + oy), None
+            elif c == "L":
+                fin, tramo = abs_(0), None
+            elif c == "A":
+                fin = abs_(5)
+                tramo = arco(pos, fin, *v[:5], paso)
+            else:
+                suave = c in "ST" and previo in ("CS" if c == "S" else "QT")
+                reflejo = (2 * pos[0] - ctrl[0], 2 * pos[1] - ctrl[1]) if suave else pos
+                if c == "C":
+                    control = [abs_(0), abs_(2), abs_(4)]
+                elif c == "S":
+                    control = [reflejo, abs_(0), abs_(2)]
+                elif c == "Q":
+                    control = [abs_(0), abs_(2)]
+                else:
+                    control = [reflejo, abs_(0)]
+                nuevo, fin = control[-2], control[-1]
+                tramo = bezier([pos] + control, paso)
+            pts += tramo or [fin]
+            pos = fin
+        ctrl, previo = nuevo, c
+    if len(pts) > 1:
         lines.append(pts)
     return lines
 
 
-def shape_lines(tag, el):
+def shape_lines(tag, el, paso):
     f = lambda k: float(el.get(k, 0))
     if tag == "line":
         return [[(f("x1"), f("y1")), (f("x2"), f("y2"))]]
     if tag == "rect":
         x, y, w, h = f("x"), f("y"), f("width"), f("height")
+        rx, ry = f("rx") or f("ry"), f("ry") or f("rx")
+        if rx:
+            rx, ry = min(rx, w / 2), min(ry, h / 2)
+            a = f"A {rx} {ry} 0 0 1"
+            return path_lines(
+                f"M {x + rx} {y} H {x + w - rx} {a} {x + w} {y + ry} V {y + h - ry} "
+                f"{a} {x + w - rx} {y + h} H {x + rx} {a} {x} {y + h - ry} V {y + ry} "
+                f"{a} {x + rx} {y} Z", paso)
         return [[(x, y), (x + w, y), (x + w, y + h), (x, y + h), (x, y)]]
+    if tag in ("circle", "ellipse"):
+        cx, cy = f("cx"), f("cy")
+        rx, ry = (f("r"), f("r")) if tag == "circle" else (f("rx"), f("ry"))
+        a = f"A {rx} {ry} 0 0 1"
+        return path_lines(f"M {cx - rx} {cy} {a} {cx + rx} {cy} {a} {cx - rx} {cy}", paso)
     if tag in ("polyline", "polygon"):
         v = nums(el.get("points"))
         pts = list(zip(v[::2], v[1::2]))
         return [pts + pts[:1] if tag == "polygon" else pts]
     if tag == "path":
-        return path_lines(el.get("d", ""))
+        return path_lines(el.get("d", ""), paso)
     return []
 
 
@@ -115,9 +191,11 @@ def get_color(el, inherited):
     return inherited
 
 
-def load_level(filename):
-    root = ET.parse(filename).getroot()
+def load_level(source):
+    """source: ruta de un SVG o un elemento <svg> ya en memoria."""
+    root = source if isinstance(source, ET.Element) else ET.parse(source).getroot()
     scale = float(root.get("data-scale", 64))  # unidades SVG = 1 metro
+    paso = PASO * scale
     segments, colors = [], []
     player = None
     doors, zones, portals = [], [], []
@@ -138,6 +216,8 @@ def load_level(filename):
             player = p, math.radians(float(el.get("data-angle", 0)))
             return
         kind = el.get("class")
+        if kind in ("ancla", "spawn"):     # marcas: nunca son paredes
+            return
         if kind == "portal":
             f = lambda k: float(el.get(k, 0))
             portals.append(dict(
@@ -147,12 +227,12 @@ def load_level(filename):
                 angle=math.radians(f("data-angle"))))
             return
         if kind == "zone":
-            for pts in shape_lines(tag, el):
+            for pts in shape_lines(tag, el, paso):
                 zones.append(([world(p) for p in pts],
                               el.get("data-floor", "piedra"),
                               el.get("data-ceiling", "madera")))
             return
-        for pts in shape_lines(tag, el):
+        for pts in shape_lines(tag, el, paso):
             for p, q in zip(pts, pts[1:]):
                 a, b = world(p), world(q)
                 if np.linalg.norm(b - a) > 1e-6:

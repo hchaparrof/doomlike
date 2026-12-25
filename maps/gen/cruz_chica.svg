@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 448" data-scale="64" fill="none" stroke-width="6">
+  <polygon class="zone" points="147.2,32.0 300.8,32.0 300.8,147.2 416.0,147.2 416.0,300.8 300.8,300.8 300.8,416.0 147.2,416.0 147.2,300.8 32.0,300.8 32.0,147.2 147.2,147.2" data-floor="baldosa" data-ceiling="piedra" />
+  <polygon points="147.2,32.0 300.8,32.0 300.8,147.2 416.0,147.2 416.0,300.8 300.8,300.8 300.8,416.0 147.2,416.0 147.2,300.8 32.0,300.8 32.0,147.2 147.2,147.2" stroke="#3060b0" />
+  <circle class="ancla" data-lado="N" cx="224.0" cy="83.2" r="8" />
+  <circle class="ancla" data-lado="S" cx="224.0" cy="364.8" r="8" />
+  <circle class="ancla" data-lado="O" cx="83.2" cy="224.0" r="8" />
+  <circle class="ancla" data-lado="E" cx="364.8" cy="224.0" r="8" />
+  <circle id="player" cx="224.0" cy="364.8" r="12" data-angle="-90" />
+<polyline points="187.6,231.1 221.6,197.1 255.6,231.1 221.6,265.1 187.6,231.1" stroke="#3060b0" /><circle class="spawn" data-kind="enemigo" r="8" cx="238.2" cy="122.1" /><circle class="spawn" data-kind="objeto" r="8" cx="328.8" cy="193.2" /><circle class="portal" cx="224.0" cy="83.2" r="26" data-target="cruz_grande.svg" data-x="480.0" data-y="876.8" data-angle="-90" /></svg>

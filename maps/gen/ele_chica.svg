@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 448" data-scale="64" fill="none" stroke-width="6">
+  <polygon class="zone" points="32.0,32.0 300.8,32.0 300.8,147.2 416.0,147.2 416.0,416.0 32.0,416.0" data-floor="piedra" data-ceiling="madera" />
+  <polygon points="32.0,32.0 300.8,32.0 300.8,147.2 416.0,147.2 416.0,416.0 32.0,416.0" stroke="#8a8a8a" />
+  <circle class="ancla" data-lado="N" cx="224.0" cy="83.2" r="8" />
+  <circle class="ancla" data-lado="S" cx="224.0" cy="364.8" r="8" />
+  <circle class="ancla" data-lado="O" cx="83.2" cy="224.0" r="8" />
+  <circle class="ancla" data-lado="E" cx="364.8" cy="224.0" r="8" />
+  <circle id="player" cx="224.0" cy="364.8" r="12" data-angle="-90" />
+<polyline points="245.3,223.7 172.8,223.7 172.8,151.2" stroke="#8a8a8a" /><circle class="spawn" data-kind="enemigo" r="8" cx="190.0" cy="96.7" /><circle class="spawn" data-kind="objeto" r="8" cx="80.0" cy="207.5" /><circle class="portal" cx="224.0" cy="83.2" r="26" data-target="ele_grande.svg" data-x="480.0" data-y="876.8" data-angle="-90" /></svg>

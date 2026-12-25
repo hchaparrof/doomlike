@@ -5,14 +5,14 @@ from pathlib import Path
 import numpy as np
 import pygame
 import wgpu
-
+from paredes import wall_data
 from textures import NAMES, TEX, texture
 from world import HALF
 
 GRID = 32            # celdas por metro del mapa de zonas
 SOFT = 3             # celdas por metro del mapa de color (menos = más difuminado)
 MAX_WIDTH = 8192
-MAX_WALLS = 4096     # caras (4 por cada línea del SVG)
+MAX_WALLS = 8192     # caras (4 por cada línea del SVG)
 OVERLAY = 230
 
 
@@ -128,26 +128,12 @@ class Renderer:
             6: detail.create_view(dimension="2d-array"),
             7: self.soft, 8: self.sharp, 9: self.overlay.create_view()})
 
-    def wall_data(self, level):
-        """Cada línea se vuelve un prisma de 4 caras alrededor de su eje."""
-        edge = level.b - level.a
-        along = edge / np.linalg.norm(edge, axis=1, keepdims=True)
-        half = np.full((len(edge), 1), HALF)
-        half[level.doors] *= 0.6
-        side = np.stack([-along[:, 1], along[:, 0]], axis=1) * half
-        a, b = level.a - along * half, level.b + along * half
-        corners = [a + side, b + side, b - side, a - side]
-        faces = np.stack([np.hstack([corners[i], corners[(i + 1) % 4]])
-                          for i in range(4)], axis=1).reshape(-1, 4)
-        direction = faces[:, 2:] - faces[:, :2]
-        shade = 0.7 + 0.3 * np.abs(direction[:, 0]) / np.linalg.norm(direction, axis=1)
-        colors = np.hstack([np.repeat(level.color / 255, 4, axis=0), shade[:, None]])
-        return np.hstack([faces, colors]).astype(np.float32)
 
     def draw(self, target, size, level, pos, angle, minimap=None, time=0.0, effects=0):
         if id(level) not in self.cache:
             self.cache[id(level)] = self.build(level)
-        walls = self.wall_data(level)
+        walls =wall_data(level)
+        # walls = self.wall_data(level)
         if len(walls) > MAX_WALLS:
             raise ValueError("Demasiadas paredes: sube MAX_WALLS")
         queue = self.device.queue
