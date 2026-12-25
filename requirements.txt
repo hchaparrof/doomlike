@@ -1,0 +1,5 @@
+numpy
+pygame
+wgpu>=0.33,<0.34
+rendercanvas>=3.1,<4
+glfw

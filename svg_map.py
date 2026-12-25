@@ -16,6 +16,9 @@ class Level:
     color: np.ndarray    # (N, 3)
     start: np.ndarray    # (2,)
     angle: float         # radianes
+    doors: list          # índices de los segmentos que son puertas
+    zones: list          # (puntos, textura_piso, textura_techo)
+    portals: list        # dict: pos, radius, target, dest, angle
 
 
 def nums(text):
@@ -117,6 +120,7 @@ def load_level(filename):
     scale = float(root.get("data-scale", 64))  # unidades SVG = 1 metro
     segments, colors = [], []
     player = None
+    doors, zones, portals = [], [], []
 
     def walk(el, matrix, color):
         nonlocal player
@@ -133,10 +137,27 @@ def load_level(filename):
             p = world((float(el.get("cx", 0)), float(el.get("cy", 0))))
             player = p, math.radians(float(el.get("data-angle", 0)))
             return
+        kind = el.get("class")
+        if kind == "portal":
+            f = lambda k: float(el.get(k, 0))
+            portals.append(dict(
+                pos=world((f("cx"), f("cy"))), radius=f("r") / scale,
+                target=el.get("data-target"),
+                dest=np.array([f("data-x"), f("data-y")]) / scale,
+                angle=math.radians(f("data-angle"))))
+            return
+        if kind == "zone":
+            for pts in shape_lines(tag, el):
+                zones.append(([world(p) for p in pts],
+                              el.get("data-floor", "piedra"),
+                              el.get("data-ceiling", "madera")))
+            return
         for pts in shape_lines(tag, el):
             for p, q in zip(pts, pts[1:]):
                 a, b = world(p), world(q)
                 if np.linalg.norm(b - a) > 1e-6:
+                    if kind == "door":
+                        doors.append(len(segments))
                     segments.append((a, b))
                     colors.append(color)
         for child in el:
@@ -148,4 +169,4 @@ def load_level(filename):
     if not segments:
         raise ValueError("El SVG no tiene paredes")
     seg = np.array(segments)
-    return Level(seg[:, 0], seg[:, 1], np.array(colors), *player)
+    return Level(seg[:, 0], seg[:, 1], np.array(colors), *player, doors, zones, portals)
