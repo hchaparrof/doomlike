@@ -9,11 +9,13 @@ import pygame
 import wgpu
 from rendercanvas.glfw import RenderCanvas, loop
 
+from audio import Audio
 from gpu import OVERLAY, Renderer
-from world import World, move
+from world import World, floor_at, move
 
 W, H = 960, 600
 FOV = math.radians(66)
+ZANCADA = 1.1           # metros entre pisadas
 
 
 def draw_minimap(screen, level, pos, angle):
@@ -46,6 +48,8 @@ class Game:
         self.overlay = pygame.Surface((OVERLAY, OVERLAY), pygame.SRCALPHA)
         self.last = self.since = time.perf_counter()
         self.frames = 0
+        self.audio = Audio()
+        self.sounded_level, self.walked, self.paused = None, 0.0, False
         canvas.add_event_handler(self.on_key, "key_down", "key_up")
 
     def on_key(self, event):
@@ -54,7 +58,7 @@ class Game:
             self.keys.discard(key)
             return
         if key not in self.keys:           # ignora la autorrepetición
-            if key == "e":
+            if key == "e" and not self.paused:
                 self.world.use(self.pos, self.angle)
             elif key == "r":
                 self.renderer.reload(self.world.level)
@@ -62,6 +66,15 @@ class Game:
                 self.minimap = not self.minimap
             elif key in ("1", "2"):
                 self.effects ^= int(key)      # activa o desactiva el efecto
+            elif key == "p":
+                self.paused = not self.paused
+                self.audio.mix("pausa" if self.paused else "normal", 0.3)
+                self.audio.play("clic")
+            elif key in ("[", "]"):
+                step = 0.1 if key == "]" else -0.1
+                self.audio.set_volumen("master", self.audio.volumen["master"] + step)
+                self.audio.guardar_ajustes()
+                self.audio.play("clic")
             elif key == "escape":
                 self.canvas.close()
         self.keys.add(key)
@@ -76,14 +89,43 @@ class Game:
         step = (forward * (down("w", "arrowup") - down("s", "arrowdown"))
                 + right * (down("d") - down("a")))
         if step.any():
+            old = self.pos
             self.pos = move(self.world.level, self.pos, step / np.linalg.norm(step) * 3 * dt)
+            self.footsteps(np.linalg.norm(self.pos - old))
         self.world.update(dt, self.pos)
         self.pos, self.angle = self.world.teleport(self.pos, self.angle)
 
+    def footsteps(self, distance):
+        self.walked += distance          # contra una pared no avanza: no suena
+        if self.walked < ZANCADA:
+            return
+        self.walked = 0.0
+        name = "paso_" + floor_at(self.world.level, self.pos)
+        if name not in ("paso_piedra", "paso_madera", "paso_baldosa", "paso_pasto"):
+            name = "paso_piedra"
+        self.audio.play(name)
+
+    def update_audio(self, dt):
+        level = self.world.level
+        if level is not self.sounded_level:      # sala nueva
+            self.sounded_level = level
+            self.audio.stop_posicionales()
+            for i, portal in enumerate(level.portals):
+                self.audio.loop(f"portal{i}", "portal", pos=portal["pos"])
+            grass = floor_at(level, self.pos) == "pasto"
+            self.audio.ambient("viento" if grass else "cueva")
+        for name, pos in self.world.events:
+            self.audio.play(name, pos=pos)
+        self.world.events.clear()
+        self.audio.update(dt, self.pos, self.angle, level)
+
     def frame(self):
         now = time.perf_counter()
-        self.update(min(now - self.last, 0.05))
+        dt = min(now - self.last, 0.05)
         self.last = now
+        if not self.paused:
+            self.update(dt)
+        self.update_audio(dt)
         level = self.world.level
         minimap = None
         if self.minimap:
@@ -96,7 +138,10 @@ class Game:
         self.frames += 1
         if now - self.since >= 0.5:
             fps = self.frames / (now - self.since)
-            self.canvas.set_title(f"Raycaster wgpu - {self.world.path.name} - {fps:.0f} FPS")
+            self.canvas.set_title(
+                f"Raycaster wgpu - {self.world.path.name} - {fps:.0f} FPS"
+                f" - vol {self.audio.volumen['master']:.0%} - {self.audio.activas()} voces"
+                + (" - PAUSA" if self.paused else ""))
             self.since, self.frames = now, 0
 
 

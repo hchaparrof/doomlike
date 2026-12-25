@@ -32,11 +32,26 @@ def move(level, pos, step):
     return pos
 
 
+def floor_at(level, pos):
+    """Textura del piso bajo un punto (gana la última zona dibujada)."""
+    x, y = pos
+    for points, floor, _ in reversed(level.zones):
+        inside = False
+        for p, q in zip(points, points[1:] + points[:1]):
+            if (p[1] > y) != (q[1] > y):
+                if x < p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0]):
+                    inside = not inside
+        if inside:
+            return floor
+    return "piedra"
+
+
 class World:
     """Nivel actual, puertas y teletransportes."""
 
     def __init__(self, path):
         self.cache = {}
+        self.events = []        # (nombre, posición o None); los consume Game
         self.load(path)
 
     def load(self, path):
@@ -54,18 +69,23 @@ class World:
         u = np.clip((pos - a) @ edge / (edge @ edge), 0, 1)
         return np.linalg.norm(pos - a - u * edge)
 
+    def set_door(self, door, opening):
+        door["opening"] = opening
+        center = (self.level.a[door["i"]] + door["end"]) / 2
+        self.events.append(("puerta", center))
+
     def use(self, pos, angle):
         ahead = pos + 0.7 * np.array([math.cos(angle), math.sin(angle)])
         for door in self.doors:
             if self.distance(door, ahead) < 0.9:
                 # No se cierra encima del jugador
                 if not door["opening"] or self.distance(door, pos) > RADIUS + 0.1:
-                    door["opening"] = not door["opening"]
+                    self.set_door(door, not door["opening"])
 
     def update(self, dt, pos):
         for door in self.doors:
             if not door["opening"] and self.distance(door, pos) <= RADIUS:
-                door["opening"] = True
+                self.set_door(door, True)
             target = 0.95 if door["opening"] else 0.0
             door["open"] += float(np.clip(target - door["open"], -dt, dt))
             i = door["i"]  # la puerta se desliza encogiendo su segmento
@@ -76,5 +96,6 @@ class World:
         for p in self.level.portals:
             if np.linalg.norm(pos - p["pos"]) < p["radius"]:
                 self.load(self.path.parent / p["target"])
+                self.events.append(("teleport", None))
                 return p["dest"].copy(), p["angle"]
         return pos, angle
