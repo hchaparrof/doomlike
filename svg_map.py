@@ -21,6 +21,8 @@ class Level:
     doors: list          # índices de los segmentos que son puertas
     zones: list          # (puntos, textura_piso, textura_techo)
     portals: list        # dict: pos, radius, target, dest, angle
+    material: list       # por segmento: nombre de textura o None
+    sprites: list        # dict: name, pos, width, height, z, glow
 
 
 def nums(text):
@@ -196,17 +198,19 @@ def load_level(source):
     root = source if isinstance(source, ET.Element) else ET.parse(source).getroot()
     scale = float(root.get("data-scale", 64))  # unidades SVG = 1 metro
     paso = PASO * scale
-    segments, colors = [], []
+    segments, colors, materials = [], [], []
+    sprites = []
     player = None
     doors, zones, portals = [], [], []
 
-    def walk(el, matrix, color):
+    def walk(el, matrix, color, material=None):
         nonlocal player
         tag = el.tag.split("}")[-1]
         if tag in ("defs", "metadata", "clipPath"):
             return
         matrix = matrix @ transform_matrix(el.get("transform"))
         color = get_color(el, color)
+        material = el.get("data-material", material)
 
         def world(p):
             return (matrix @ (p[0], p[1], 1))[:2] / scale
@@ -217,6 +221,14 @@ def load_level(source):
             return
         kind = el.get("class")
         if kind in ("ancla", "spawn"):     # marcas: nunca son paredes
+            return
+        if kind == "sprite":
+            height = float(el.get("data-height", 0.8))    # metros
+            sprites.append(dict(
+                name=el.get("data-sprite", "barril"),
+                pos=world((float(el.get("cx", 0)), float(el.get("cy", 0)))),
+                height=height, width=float(el.get("data-width", height)),
+                z=float(el.get("data-z", 0)), glow=float(el.get("data-glow", 0))))
             return
         if kind == "portal":
             f = lambda k: float(el.get(k, 0))
@@ -240,8 +252,9 @@ def load_level(source):
                         doors.append(len(segments))
                     segments.append((a, b))
                     colors.append(color)
+                    materials.append(material)
         for child in el:
-            walk(child, matrix, color)
+            walk(child, matrix, color, material)
 
     walk(root, np.eye(3), (160, 160, 160))
     if player is None:
@@ -249,4 +262,4 @@ def load_level(source):
     if not segments:
         raise ValueError("El SVG no tiene paredes")
     seg = np.array(segments)
-    return Level(seg[:, 0], seg[:, 1], np.array(colors), *player, doors, zones, portals)
+    return Level(seg[:, 0], seg[:, 1], np.array(colors), *player, doors, zones, portals, materials, sprites)

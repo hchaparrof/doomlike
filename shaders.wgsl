@@ -3,7 +3,7 @@ struct Uniforms {
     angle: f32, half_tan: f32, count: u32, grid: f32,
     portal: vec2f, time: f32, effects: u32,
 }
-struct Wall { seg: vec4f, color: vec4f }     // color.a = sombra por orientación
+struct Wall { seg: vec4f, color: vec4f, info: vec4f }     // color.a = sombra por orientación
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
 @group(0) @binding(1) var<storage, read> walls: array<Wall>;
@@ -58,10 +58,18 @@ fn scene(pixel: vec2f) -> vec3f {
     let y = pixel.y - u.size.y * 0.5;                  // positivo bajo el horizonte
     let h = hits[u32(pixel.x)];
     if (h.y >= 0.0 && abs(y) < focal / h.x * 0.5) {
-        let c = walls[u32(h.y)].color;
+        let wall = walls[u32(h.y)];
         let hit_at = u.pos + h.x * ray_for(pixel.x);
         let p3 = vec3f(hit_at, 0.5 - y * h.x / focal);
-        return apply_effects(c.rgb * c.a / (1.0 + h.x * 0.12), p3, h.x);
+        var s = Surface(wall.color.rgb, 0.0);               // sin material: color liso
+        if (wall.info.x >= 0.0) {
+            var along = dot(hit_at, normalize(wall.seg.zw - wall.seg.xy));
+            if (wall.info.y > 0.5) { along = distance(hit_at, wall.seg.zw); }  // puerta
+            s = material(i32(wall.info.x), vec2f(along, 1.0 - p3.z), wall.color.rgb,
+                         max(0.0, log2(h.x * 64.0 / focal)));
+        }
+        let lit = s.color * wall.color.a / (1.0 + h.x * 0.12);
+        return mix(apply_effects(lit, p3, h.x), s.color, s.glow);
     }
     let d = focal * 0.5 / max(abs(y), 0.5);
     let p = u.pos + d * ray_for(pixel.x);
@@ -70,16 +78,16 @@ fn scene(pixel: vec2f) -> vec3f {
     let ids = textureLoad(zones, cell, 0).rg * 255.0;  // r = piso, g = techo
     let layer = i32(round(select(ids.g, ids.r, y > 0.0)));
     let lod = max(0.0, log2(d * 64.0 / focal));
-    let light = textureSampleLevel(detail, sharp, p, layer, lod).r * 255.0 / 128.0;
     var uv = clamp(p * u.grid / vec2f(cells), vec2f(0.0), vec2f(1.0));
     uv.y = uv.y * 0.5 + select(0.5, 0.0, y > 0.0);     // piso arriba, techo abajo
-    let base = textureSampleLevel(tint, soft, uv, 0.0).rgb * light / (1.0 + d * 0.12);
-    return apply_effects(base, vec3f(p, select(1.0, 0.0, y > 0.0)), d);
+    let s = material(layer, p, textureSampleLevel(tint, soft, uv, 0.0).rgb, lod);
+    let lit = s.color / (1.0 + d * 0.12);
+    return mix(apply_effects(lit, vec3f(p, select(1.0, 0.0, y > 0.0)), d), s.color, s.glow);
 }
 
 @fragment
 fn fragment(@builtin(position) pos: vec4f) -> @location(0) vec4f {
-    var color = scene(pos.xy);
+    var color = draw_sprites(pos.xy, scene(pos.xy));
     let corner = vec2i(pos.xy);
     if (all(corner < vec2i(textureDimensions(overlay)))) {
         let o = textureLoad(overlay, corner, 0);

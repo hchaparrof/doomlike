@@ -6,6 +6,7 @@ import numpy as np
 import pygame
 import wgpu
 from paredes import wall_data
+from sprites import SIZE, atlas as sprite_atlas, sprite_data
 from textures import NAMES, TEX, texture
 from world import HALF
 
@@ -22,19 +23,19 @@ class Renderer:
         self.fmt = fmt
         U = wgpu.BufferUsage
         self.uniforms = device.create_buffer(size=48, usage=U.UNIFORM | U.COPY_DST)
-        self.walls = device.create_buffer(size=MAX_WALLS * 32, usage=U.STORAGE | U.COPY_DST)
+        self.walls = device.create_buffer(size=MAX_WALLS * 48, usage=U.STORAGE | U.COPY_DST)
         self.hits = device.create_buffer(size=MAX_WIDTH * 8, usage=U.STORAGE)
         self.soft = device.create_sampler(mag_filter="linear", min_filter="linear")
         self.sharp = device.create_sampler(address_mode_u="repeat", address_mode_v="repeat")
         self.overlay = self.make_texture((OVERLAY, OVERLAY), "rgba8unorm")
-        self.cache = {}
+        self.cache, self.sprite_buffers = {}, {}
         self.compile()
 
     def compile(self):
         """Lee los .wgsl y crea los pipelines."""
         folder = Path(__file__).parent
         code = "".join((folder / name).read_text(encoding="utf-8")
-                       for name in ("shaders.wgsl", "effects.wgsl"))
+                       for name in ("shaders.wgsl", "materials.wgsl", "effects.wgsl", "sprites.wgsl"))
         module = self.device.create_shader_module(code=code)
         self.trace = self.device.create_compute_pipeline(
             layout="auto", compute={"module": module, "entry_point": "trace"})
@@ -79,9 +80,14 @@ class Renderer:
         return self.device.create_bind_group(
             layout=pipeline.get_bind_group_layout(0), entries=entries)
 
+    def names(self, level):
+        """Texturas del nivel: las fijas más las que pidan zonas y paredes."""
+        used = {n for z in level.zones for n in z[1:]} | set(filter(None, level.material))
+        return NAMES + sorted(used - set(NAMES))
+
     def build(self, level):
         """Texturas de un nivel (se crean una sola vez)."""
-        names = NAMES + sorted({n for z in level.zones for n in z[1:]} - set(NAMES))
+        names = self.names(level)
         atlas = np.stack([texture(n) for n in names]).astype(np.float32)
 
         light = atlas.mean(axis=3)
@@ -122,11 +128,21 @@ class Renderer:
         tint = self.make_texture((small[0], small[1] * 2), "rgba8unorm")
         self.write(tint, rgba[None])
 
+        images = sprite_atlas(level)
+        sprite_tex = self.make_texture((SIZE, SIZE), "rgba8unorm", len(images))
+        self.write(sprite_tex, images)
+        if id(level) not in self.sprite_buffers:
+            usage = wgpu.BufferUsage.STORAGE | wgpu.BufferUsage.COPY_DST
+            self.sprite_buffers[id(level)] = self.device.create_buffer(
+                size=sprite_data(level).nbytes, usage=usage)
+
         return self.group(self.paint, {
             0: self.uniforms, 1: self.walls, 3: self.hits,
             4: zones.create_view(), 5: tint.create_view(),
             6: detail.create_view(dimension="2d-array"),
-            7: self.soft, 8: self.sharp, 9: self.overlay.create_view()})
+            7: self.soft, 8: self.sharp, 9: self.overlay.create_view(),
+            10: self.sprite_buffers[id(level)],
+            11: sprite_tex.create_view(dimension="2d-array")})
 
 
     def draw(self, target, size, level, pos, angle, minimap=None, time=0.0, effects=0):
@@ -134,6 +150,10 @@ class Renderer:
             self.cache[id(level)] = self.build(level)
         walls =wall_data(level)
         # walls = self.wall_data(level)
+        names, doors = self.names(level), set(level.doors)
+        info = np.array([[names.index(m) if m else -1, i in doors, 0, 0]
+                         for i, m in enumerate(level.material)], np.float32)
+        walls = np.hstack([walls, np.repeat(info, 4, axis=0)]).astype(np.float32)
         if len(walls) > MAX_WALLS:
             raise ValueError("Demasiadas paredes: sube MAX_WALLS")
         queue = self.device.queue
@@ -146,6 +166,8 @@ class Renderer:
         pixels = (np.frombuffer(pygame.image.tobytes(minimap, "RGBA"), np.uint8)
                   if minimap else np.zeros(OVERLAY * OVERLAY * 4, np.uint8))
         self.write(self.overlay, pixels.reshape(1, OVERLAY, OVERLAY, 4))
+
+        queue.write_buffer(self.sprite_buffers[id(level)], 0, sprite_data(level, pos))
 
         encoder = self.device.create_command_encoder()
         compute = encoder.begin_compute_pass()
