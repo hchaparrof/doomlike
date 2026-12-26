@@ -65,8 +65,13 @@ fn scene(pixel: vec2f) -> vec3f {
         if (wall.info.x >= 0.0) {
             var along = dot(hit_at, normalize(wall.seg.zw - wall.seg.xy));
             if (wall.info.y > 0.5) { along = distance(hit_at, wall.seg.zw); }  // puerta
-            s = material(i32(wall.info.x), vec2f(along, 1.0 - p3.z), wall.color.rgb,
-                         max(0.0, log2(h.x * 64.0 / focal)));
+            let r = ray_for(pixel.x);
+            let T = normalize(wall.seg.zw - wall.seg.xy);
+            var shift = vec2f(dot(r, T), y / focal) / max(abs(cross2(r, T)), 0.2);
+            if (wall.info.y > 0.5) { shift.x = -shift.x; }      // puerta
+            let uv2 = parallax(i32(wall.info.x), vec2f(along, 1.0 - p3.z), shift);
+            s = material(i32(wall.info.x), uv2, wall.color.rgb,
+                max(0.0, log2(h.x * 64.0 / focal)));
         }
         let lit = s.color * wall.color.a / (1.0 + h.x * 0.12);
         return mix(apply_effects(lit, p3, h.x), s.color, s.glow);
@@ -80,7 +85,8 @@ fn scene(pixel: vec2f) -> vec3f {
     let lod = max(0.0, log2(d * 64.0 / focal));
     var uv = clamp(p * u.grid / vec2f(cells), vec2f(0.0), vec2f(1.0));
     uv.y = uv.y * 0.5 + select(0.5, 0.0, y > 0.0);     // piso arriba, techo abajo
-    let s = material(layer, p, textureSampleLevel(tint, soft, uv, 0.0).rgb, lod);
+    let uv2 = parallax(layer, p, ray_for(pixel.x) / max(abs(y) / focal, 0.2));
+    let s = material(layer, uv2, textureSampleLevel(tint, soft, uv, 0.0).rgb, lod);
     let lit = s.color / (1.0 + d * 0.12);
     return mix(apply_effects(lit, vec3f(p, select(1.0, 0.0, y > 0.0)), d), s.color, s.glow);
 }
