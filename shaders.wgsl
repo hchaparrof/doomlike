@@ -27,6 +27,7 @@ fn trace(@builtin(global_invocation_id) id: vec3u) {
     var best: array<vec2f, 4>;     // de cerca a lejos: (distancia, pared)
     for (var k = 0u; k < CAPAS; k++) { best[k] = vec2f(1e9, -1.0); }
     for (var i = 0u; i < u.count; i++) {
+        if (walls[i].info.z > 1.5) { continue; }
         let s = walls[i].seg;
         let edge = s.zw - s.xy;
         let w = s.xy - u.pos;
@@ -65,7 +66,24 @@ fn cielo(ray: vec2f, subida: f32) -> vec3f {
     let n = sin(az * 3.0 + u.time * 0.03 + sin(h * 9.0)) * sin(h * 23.0 + sin(az * 5.0));
     return mix(base, vec3f(1.0, 0.95, 0.9), smoothstep(0.2, 0.9, n) * 0.6);
 }
-
+const ABISMO = 6;  
+fn abismo(ray: vec2f, d: f32) -> vec3f {
+    for (var i = 1; i <= 24; i++) {
+        let hondo = f32(i) * 0.06;                    // metros bajo el piso
+        let q = u.pos + d * (1.0 + 2.0 * hondo) * ray;
+        let luz = exp(-hondo * 1.6);
+        let c = clamp(vec2i(floor(q * u.grid)), vec2i(0), vec2i(textureDimensions(zones)) - 1);
+        if (i32(round(textureLoad(zones, c, 0).r * 255.0)) != ABISMO) {   // pared del foso
+            return vec3f(0.30, 0.24, 0.22) * luz * (0.8 + 0.2 * sin(hondo * 40.0));
+        }
+        let celda = floor(q * 2.5);
+        let azar = fract(sin(dot(celda, vec2f(12.9898, 78.233))) * 43758.5453);
+        if (length(fract(q * 2.5) - 0.5) < (hondo - 0.25 - azar * 0.5) * 0.7) {
+            return vec3f(0.75, 0.70, 0.60) * luz;     // pincho
+        }
+    }
+    return vec3f(0.01, 0.02, 0.04);
+}
 var<private> prof: f32 = 1e9;    // profundidad de la pared opaca (para los sprites)
 
 // Dónde está calado el coral. along: metros a lo largo de la pared, z: altura 0..1
@@ -108,6 +126,7 @@ fn scene(pixel: vec2f) -> vec3f {
     let cell = clamp(vec2i(floor(p * u.grid)), vec2i(0), cells - 1);
     let ids = textureLoad(zones, cell, 0).rg * 255.0;  // r = piso, g = techo
     let layer = i32(round(select(ids.g, ids.r, y > 0.0)));
+    if (y > 0.0 && layer == ABISMO) { return abismo(ray_for(pixel.x), d) / (1.0 + d * 0.12); }
     if (y < 0.0 && layer == CIELO) { return cielo(ray_for(pixel.x), -y / focal); }
     let lod = max(0.0, log2(d * 64.0 / focal));
     var uv = clamp(p * u.grid / vec2f(cells), vec2f(0.0), vec2f(1.0));

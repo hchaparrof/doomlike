@@ -151,7 +151,7 @@ class Renderer:
         walls =wall_data(level)
         # walls = self.wall_data(level)
         names, doors = self.names(level), set(level.doors)
-        info = np.array([[names.index(m) if m else -1, i in doors, m == "coral", 0]
+        info = np.array([[names.index(m) if m else -1, i in doors, {"coral": 1, "vacio": 2}.get(m, 0), 0]
                          for i, m in enumerate(level.material)], np.float32)
         walls = np.hstack([walls, np.repeat(info, 4, axis=0)]).astype(np.float32)
         if len(walls) > MAX_WALLS:

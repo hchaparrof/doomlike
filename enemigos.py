@@ -45,6 +45,7 @@ def toque_pared(level, p, q):
     den = np.where(ok, den, 1.0)
     t, k = cruz(w, s) / den, cruz(w, r) / den
     m = ok & (t >= 0) & (t <= 1) & (k >= 0) & (k <= 1)
+    m &= np.array([n != "vacio" for n in getattr(level, "material", [None] * len(level.a))])
     return float(t[m].min()) if m.any() else None
 
 
