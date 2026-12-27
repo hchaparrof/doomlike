@@ -10,14 +10,15 @@ fn draw_sprites(pixel: vec2f, behind: vec3f) -> vec3f {
     let y = pixel.y - u.size.y * 0.5;
     let forward = vec2f(cos(u.angle), sin(u.angle));
     let right = vec2f(-forward.y, forward.x);
-    let h = hits[u32(pixel.x)];
-    let wall_depth = select(1e9, h.x, h.y >= 0.0);    // la pared tapa lo que esté detrás
+    let wall_depth = prof;    // la pared opaca tapa lo que esté detrás    // la pared tapa lo que esté detrás
     var color = behind;
     for (var i = 0u; i < arrayLength(&sprite_list); i++) {
         let s = sprite_list[i];
         let rel = s.pos - u.pos;
         let depth = dot(rel, forward);
-        if (depth < 0.1 || depth >= wall_depth || s.size.y <= 0.0) { continue; }
+        let marcado = s.glow > 1.5;
+        let tapado = depth >= wall_depth;
+        if (depth < 0.1 || (tapado && !marcado) || s.size.y <= 0.0) { continue; }
         let across = (depth * x * u.half_tan - dot(rel, right)) / s.size.x + 0.5;
         let z = 0.5 - y * depth / focal;
         let up = (z - s.z) / s.size.y;
@@ -26,10 +27,14 @@ fn draw_sprites(pixel: vec2f, behind: vec3f) -> vec3f {
         let texel = textureLoad(sprite_images, vec2i(vec2f(across, 1.0 - up) * cells),
                                 i32(s.layer), 0);
         if (texel.a <= 0.0) { continue; }
+        if (tapado) {                       // silueta plana sobre la pared
+           color = mix(color, vec3f(1.0, 0.35, 0.15), 0.6);
+            continue;
+        }
         let p3 = vec3f(u.pos + depth * ray_for(pixel.x), z);
         let lit = apply_effects(texel.rgb / (1.0 + depth * 0.12), p3, depth);
         // Llegan del más lejano al más cercano: cada uno se mezcla encima
-        color = mix(color, mix(lit, texel.rgb, s.glow), texel.a);
+        color = mix(color, mix(lit, texel.rgb, min(s.glow, 1.0)), texel.a);
     }
     return color;
 }

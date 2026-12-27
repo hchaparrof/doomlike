@@ -1,11 +1,12 @@
-"""Partida nueva.  python jugar.py [semilla]      Tab: mapa del piso"""
+"""Partida nueva.  python jugar.py [semilla]      Espacio: atacar  Q/3-6: arma  Tab: mapa"""
 import random
 import sys
 
 from rendercanvas.glfw import RenderCanvas, loop
 
 from main import H, W
-from partida import Juego, Partida
+from juego import Juego
+from partida import Partida
 
 
 def main():

@@ -16,6 +16,7 @@ fn ray_for(column: f32) -> vec2f {
 
 // ---------- compute: un rayo por columna ----------
 @group(0) @binding(2) var<storage, read_write> hits_out: array<vec2f>;
+const CAPAS = 4u;      // paredes que recuerda cada columna
 
 fn cross2(a: vec2f, b: vec2f) -> f32 { return a.x * b.y - a.y * b.x; }
 
@@ -23,19 +24,22 @@ fn cross2(a: vec2f, b: vec2f) -> f32 { return a.x * b.y - a.y * b.x; }
 fn trace(@builtin(global_invocation_id) id: vec3u) {
     if (f32(id.x) >= u.size.x) { return; }
     let ray = ray_for(f32(id.x) + 0.5);
-    var best = 1e9;
-    var hit = -1.0;
+    var best: array<vec2f, 4>;     // de cerca a lejos: (distancia, pared)
+    for (var k = 0u; k < CAPAS; k++) { best[k] = vec2f(1e9, -1.0); }
     for (var i = 0u; i < u.count; i++) {
         let s = walls[i].seg;
         let edge = s.zw - s.xy;
         let w = s.xy - u.pos;
         let den = cross2(ray, edge);
-        if (abs(den) < 1e-7) { continue; }
+        if (den < 1e-7) { continue; }                 // caras traseras fuera
         let t = cross2(w, edge) / den;
         let k = cross2(w, ray) / den;
-        if (t > 1e-4 && t < best && k >= 0.0 && k <= 1.0) { best = t; hit = f32(i); }
+        if (t <= 1e-4 || t >= best[CAPAS - 1u].x || k < 0.0 || k > 1.0) { continue; }
+        var j = CAPAS - 1u;                           // inserción ordenada
+        while (j > 0u && best[j - 1u].x > t) { best[j] = best[j - 1u]; j--; }
+        best[j] = vec2f(t, f32(i));
     }
-    hits_out[id.x] = vec2f(best, hit);
+    for (var k = 0u; k < CAPAS; k++) { hits_out[id.x * CAPAS + k] = best[k]; }
 }
 
 // ---------- dibujo ----------
@@ -52,15 +56,36 @@ fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
     // Un solo triángulo que cubre toda la pantalla
     return vec4f(f32((i << 1u) & 2u) * 2.0 - 1.0, f32(i & 2u) * 2.0 - 1.0, 0.0, 1.0);
 }
+const CIELO = 5;
+
+fn cielo(ray: vec2f, subida: f32) -> vec3f {
+    let az = atan2(ray.y, ray.x);
+    let h = atan(subida / length(ray));          // 0 = horizonte
+    let base = mix(vec3f(0.85, 0.75, 0.65), vec3f(0.20, 0.42, 0.72), clamp(h * 2.2, 0.0, 1.0));
+    let n = sin(az * 3.0 + u.time * 0.03 + sin(h * 9.0)) * sin(h * 23.0 + sin(az * 5.0));
+    return mix(base, vec3f(1.0, 0.95, 0.9), smoothstep(0.2, 0.9, n) * 0.6);
+}
+
+var<private> prof: f32 = 1e9;    // profundidad de la pared opaca (para los sprites)
+
+// Dónde está calado el coral. along: metros a lo largo de la pared, z: altura 0..1
+fn hueco(along: f32, z: f32) -> bool {
+    let v = sin(along * 23.0 + sin(z * 17.0) * 2.0) * sin(z * 29.0 + sin(along * 13.0) * 2.0);
+    return v > 0.2 && z > 0.1 && z < 0.9;            // marco macizo arriba y abajo
+}
 
 fn scene(pixel: vec2f) -> vec3f {
     let focal = u.size.x * 0.5 / u.half_tan;
     let y = pixel.y - u.size.y * 0.5;                  // positivo bajo el horizonte
-    let h = hits[u32(pixel.x)];
-    if (h.y >= 0.0 && abs(y) < focal / h.x * 0.5) {
+    for (var capa = 0u; capa < CAPAS; capa++) {
+        let h = hits[u32(pixel.x) * CAPAS + capa];
+        if (h.y < 0.0 || abs(y) >= focal / h.x * 0.5) { break; }
         let wall = walls[u32(h.y)];
         let hit_at = u.pos + h.x * ray_for(pixel.x);
         let p3 = vec3f(hit_at, 0.5 - y * h.x / focal);
+        if (wall.info.z > 0.5 && hueco(dot(hit_at, normalize(wall.seg.zw - wall.seg.xy)), p3.z)) {
+            continue;                                 // se ve lo que hay detrás
+        }
         var s = Surface(wall.color.rgb, 0.0);               // sin material: color liso
         if (wall.info.x >= 0.0) {
             var along = dot(hit_at, normalize(wall.seg.zw - wall.seg.xy));
@@ -74,6 +99,7 @@ fn scene(pixel: vec2f) -> vec3f {
                 max(0.0, log2(h.x * 64.0 / focal)));
         }
         let lit = s.color * wall.color.a / (1.0 + h.x * 0.12);
+        prof = h.x;
         return mix(apply_effects(lit, p3, h.x), s.color, s.glow);
     }
     let d = focal * 0.5 / max(abs(y), 0.5);
@@ -82,6 +108,7 @@ fn scene(pixel: vec2f) -> vec3f {
     let cell = clamp(vec2i(floor(p * u.grid)), vec2i(0), cells - 1);
     let ids = textureLoad(zones, cell, 0).rg * 255.0;  // r = piso, g = techo
     let layer = i32(round(select(ids.g, ids.r, y > 0.0)));
+    if (y < 0.0 && layer == CIELO) { return cielo(ray_for(pixel.x), -y / focal); }
     let lod = max(0.0, log2(d * 64.0 / focal));
     var uv = clamp(p * u.grid / vec2f(cells), vec2f(0.0), vec2f(1.0));
     uv.y = uv.y * 0.5 + select(0.5, 0.0, y > 0.0);     // piso arriba, techo abajo

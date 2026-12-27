@@ -24,7 +24,7 @@ class Renderer:
         U = wgpu.BufferUsage
         self.uniforms = device.create_buffer(size=48, usage=U.UNIFORM | U.COPY_DST)
         self.walls = device.create_buffer(size=MAX_WALLS * 48, usage=U.STORAGE | U.COPY_DST)
-        self.hits = device.create_buffer(size=MAX_WIDTH * 8, usage=U.STORAGE)
+        self.hits = device.create_buffer(size=MAX_WIDTH * 8 * 4, usage=U.STORAGE)
         self.soft = device.create_sampler(mag_filter="linear", min_filter="linear")
         self.sharp = device.create_sampler(address_mode_u="repeat", address_mode_v="repeat")
         self.overlay = self.make_texture((OVERLAY, OVERLAY), "rgba8unorm")
@@ -151,7 +151,7 @@ class Renderer:
         walls =wall_data(level)
         # walls = self.wall_data(level)
         names, doors = self.names(level), set(level.doors)
-        info = np.array([[names.index(m) if m else -1, i in doors, 0, 0]
+        info = np.array([[names.index(m) if m else -1, i in doors, m == "coral", 0]
                          for i, m in enumerate(level.material)], np.float32)
         walls = np.hstack([walls, np.repeat(info, 4, axis=0)]).astype(np.float32)
         if len(walls) > MAX_WALLS:

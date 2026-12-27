@@ -8,7 +8,6 @@ from pathlib import Path
 import numpy as np
 import pygame
 
-import main
 from llenar import NS, llenar
 from red import OPUESTA, crear_piso
 from svg_map import load_level
@@ -56,6 +55,8 @@ def icono(root, nombre_, p, alto=0.3, z=0.62):
 class Partida:
     """Progreso de una partida. Solo existe en memoria el piso actual."""
 
+    carpeta = AQUI
+
     def __init__(self, seed):
         self.seed = seed
         self.llaves, self.visitadas = set(), set()
@@ -67,6 +68,7 @@ class Partida:
         self.piso = crear_piso(id_, receta["salas"], self.seed, not receta["sigue"])
         self.sigue = receta["sigue"]
         self.niveles, self.llave_en, self.escaleras, self.meta = {}, {}, {}, None
+        self.spawns = {}
         rng = random.Random(f"{self.seed}-cascarones-{id_}")
         arboles = {}
         for sala in self.piso.salas:
@@ -75,7 +77,15 @@ class Partida:
             if not opciones:
                 raise SystemExit("Faltan cascarones: ejecuta python cascarones.py")
             arbol = llenar(rng.choice(opciones), f"{self.seed}-{id_}-{sala.id}")[0]
+            azar = random.Random(f"{self.seed}-coral-{id_}-{sala.id}")
+            for e in arbol.getroot().iter(f"{{{NS}}}polyline"):
+                if azar.random() < 0.4:               # solo piezas interiores
+                    e.set("data-material", "coral")
             arboles[sala.id] = arbol.getroot()
+            if id_ == 1:
+                for e in arbol.getroot().iter():
+                    if e.get("class") == "zone":
+                        e.set("data-ceiling", "cielo")
         for sala in self.piso.salas:
             self._armar(self.piso, sala, arboles)
 
@@ -84,6 +94,8 @@ class Partida:
         escala = float(root.get("data-scale", 64))
         propias = anclas(root)
         ruta = AQUI / "salas" / nombre(piso.numero, sala.id)    # solo existe en memoria
+        self.spawns[ruta] = [np.array([float(e.get("cx")), float(e.get("cy"))]) / escala
+                             for e in root.iter(f"{{{NS}}}circle") if e.get("data-kind") == "enemigo"]
 
         for lado, destino in sala.puertas.items():
             otro = arboles[destino]
@@ -166,69 +178,3 @@ def dibujar_piso(screen, partida, ruta):
         pygame.draw.rect(screen, color, r, 0 if i in vistas else 2)
         if i == actual:
             pygame.draw.rect(screen, (255, 255, 0), r.inflate(6, 6), 2)
-
-
-class Juego(main.Game):
-    def __init__(self, canvas, partida):
-        super().__init__(canvas, next((AQUI / "cascarones").glob("*.svg")))
-        self.partida, self.ver_piso, self.sala, self.ganado = partida, False, None, False
-        self._cargar_piso()
-        dibujar_sala = main.draw_minimap        # reemplaza el minimapa sin tocar main.py
-
-        def minimapa(screen, level, pos, angle):
-            if self.ver_piso:
-                dibujar_piso(screen, self.partida, self.world.path)
-            else:
-                dibujar_sala(screen, level, pos, angle)
-        main.draw_minimap = minimapa
-
-    def on_key(self, event):
-        if event["key"].lower() == "tab":
-            if event["event_type"] == "key_down" and "tab" not in self.keys:
-                self.ver_piso = not self.ver_piso
-                self.keys.add("tab")
-                return
-        super().on_key(event)
-
-    def _cargar_piso(self):
-        # No se puede volver a subir: se descarta el piso anterior y sus recursos de GPU
-        self.world.cache = {r: (n, []) for r, n in self.partida.niveles.items()}
-        self.renderer.cache.clear()
-        self.renderer.sprite_buffers.clear()
-        self.world.load(self.partida.primera())
-        self.pos, self.angle = self.world.level.start.copy(), self.world.level.angle
-        self._entrar()
-
-    def _entrar(self):
-        self.sala = self.world.path
-        piso, i = self.partida.ubicar(self.sala)
-        self.partida.visitadas.add((piso.numero, i))
-        if aplicar_llave(self.partida, self.sala, self.world.level):
-            self.renderer.cache.pop(id(self.world.level), None)
-        print(f"Piso {piso.numero} - sala {i} ({piso.salas[i].tipo})")
-
-    def update(self, dt):
-        super().update(dt)
-        if self.world.path != self.sala:
-            self._entrar()
-        piso, _ = self.partida.ubicar(self.sala)
-        llave = self.partida.llave_en.get(self.sala)
-        if (llave is not None and piso.numero not in self.partida.llaves
-                and np.linalg.norm(self.pos - llave) < 0.5):
-            self.partida.llaves.add(piso.numero)
-            for s in self.world.level.sprites:
-                if s["name"] == "llave":
-                    s["height"] = 0.0
-            self.audio.play("clic")
-            print("Llave del piso", piso.numero)
-        if self.partida.meta and not self.ganado:
-            ruta, meta = self.partida.meta
-            if self.sala == ruta and np.linalg.norm(self.pos - meta) < 0.5:
-                self.ganado = True
-                print("¡Partida completada!")
-        for punto, destino in self.partida.escaleras.get(self.sala, []):
-            if np.linalg.norm(self.pos - punto) < 0.5:
-                self.partida.generar_piso(destino)
-                self._cargar_piso()
-                self.world.events.append(("teleport", None))
-                break

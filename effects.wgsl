@@ -27,11 +27,24 @@ fn lava(color: vec3f, p: vec3f) -> vec3f {
     let wave = sin(p.x * 3.0 + u.time) * sin(p.y * 3.0 - u.time * 0.7);
     return color + vec3f(0.9, 0.3, 0.0) * max(wave, 0.0);
 }
+const AGUA: f32 = 0.25;    // altura: 0 piso, 1 techo (la cámara está en 0.5)
 
+fn agua(color: vec3f, p: vec3f, dist: f32) -> vec3f {
+    if (p.z >= AGUA) { return color; }
+    // tramo del rayo que va bajo el agua
+    let t = (0.5 - AGUA) / (0.5 - p.z);       // dónde cruza la superficie
+    let hondo = dist * (1.0 - t);
+    let sup = mix(u.pos, p.xy, t);
+    let onda = sin(sup.x * 7.0 + u.time * 1.6) * sin(sup.y * 6.0 - u.time * 1.3);
+    let tinte = color * vec3f(0.35, 0.75, 0.8);
+    let turbio = mix(tinte, vec3f(0.02, 0.10, 0.12), 1.0 - exp(-hondo * 0.6));
+    return turbio + vec3f(0.10, 0.20, 0.20) * pow(max(onda, 0.0), 3.0);
+}
 fn apply_effects(color: vec3f, p: vec3f, dist: f32) -> vec3f {
     var c = color;
     if ((u.effects & 2u) != 0u) { c = torch(c, p, dist); }
     if ((u.effects & 1u) != 0u) { c = portal_glow(c, p, dist); }   // encima de la niebla
     c = lava(c, p);
+    c = agua(c, p, dist);
     return clamp(c, vec3f(0.0), vec3f(1.0));
 }

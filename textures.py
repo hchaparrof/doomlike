@@ -5,7 +5,7 @@ import numpy as np
 import pygame
 
 TEX = 64
-NAMES = ["piedra", "madera", "baldosa", "pasto", "portal"]
+NAMES = ["piedra", "madera", "baldosa", "pasto", "portal", "cielo"]
 
 
 def texture(name):
