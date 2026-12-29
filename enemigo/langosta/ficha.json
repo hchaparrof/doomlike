@@ -1,0 +1,3 @@
+{"vida":90,"vel":1.4,"alcance":8.0,"dano":14,"aviso":0.9,"pausa":1.6,"alto":0.75,"radio":0.3,
+ "proyectil":4.5,"huye":3.0,"alarma":true,"giro":4,"voz":[600,0.1,7],"cuerpo":{"percebes":3},
+ "coste":3,"unico":true,"pisos":{"3":1,"4":2,"5":2}}

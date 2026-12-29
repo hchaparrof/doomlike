@@ -1,6 +1,7 @@
 """Visor de enemigos:  python ver_enemigos.py
 Ver cada tipo, rango y estado animado, girarlo y oír su voz."""
 import math
+from pathlib import Path
 
 import numpy as np
 import pygame
@@ -15,7 +16,7 @@ W, H = 1100, 720
 
 class Visor:
     def __init__(self):
-        self.tipo, self.rango, self.estado, self.angulo, self.girar = "camaron", 0, "camina", 0.0, False
+        self.tipo, self.rango, self.estado, self.angulo, self.girar = "pistola", 0, "camina", 0.0, False
         self.lento, self.botones = False, []
         self.fuente, self.grande = pygame.font.Font(None, 24), pygame.font.Font(None, 34)
         try:
@@ -49,7 +50,7 @@ class Visor:
         s.fill((22, 34, 44))
         self.botones = []
         pygame.draw.rect(s, (32, 35, 43), (0, 0, 260, H))
-        for i, n in enumerate(TIPOS):
+        for i, n in enumerate(n for n in TIPOS if not (Path(__file__).parent / "enemigo" / n).exists()):
             self.boton(s, n, 16, 16 + i * 32, 228, lambda n=n: self.fijar(tipo=n), n == self.tipo)
         for i in range(3):
             self.boton(s, f"rango {i + 1}", 16 + i * 78, 252, 72, lambda i=i: self.fijar(rango=i), i == self.rango)

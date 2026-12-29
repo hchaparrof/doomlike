@@ -1,7 +1,12 @@
 # Documento de diseño
 
 Fuente de verdad del formato de mapas, la arquitectura y el diseño. **Todo cambio en el código
-que altere lo aquí descrito se anota en el mismo cambio.** El audio está en `DISENO_audio.md`.
+que altere lo aquí descrito se anota en el mismo cambio.**
+
+| Trabajo en | Leer además |
+|---|---|
+| Audio | `DISENO_audio.md` |
+| Enemigos (modelo, animación, conducta, efectos) | `DISENO_enemigos.md` y `enemigo/<nombre>/NOTAS.md` |
 
 Estado: diciembre de 2026.
 
@@ -12,7 +17,7 @@ Estado: diciembre de 2026.
 - Dependencias en `requirements.txt`.
 - La sección 8 separa lo **decidido** de lo **propuesto**. No tratar una propuesta como decisión.
 - El código todavía no refleja el diseño nuevo: usa llaves (no krill), no hay tienda.
-- Antes de tocar renderizado, sprites o mapas, leer la sección 7 (reglas que no se deben romper).
+- Antes de tocar renderizado, sprites o mapas, leer la sección 7.
 
 ## 1. Archivos
 | Archivo | Qué hace |
@@ -22,29 +27,27 @@ Estado: diciembre de 2026.
 | `partida.py` | Genera el piso actual: salas, portales, iconos, llave; mapa del piso |
 | `red.py` | Grafo de salas y PageRank. Lógica pura |
 | `algoritmos.py` | Algoritmos de red con interfaz común |
-| `ver_red.py` | Visor interactivo de redes: `python ver_red.py` |
-| `ver_salas.py` | Visor de salas: `python ver_salas.py` |
-| `llenar.py` | Rellena un cascarón con piezas interiores |
-| `cascarones.py` | Genera `cascarones/*.svg` |
+| `ver_red.py`, `ver_salas.py` | Visores de redes y de salas |
+| `llenar.py`, `cascarones.py` | Rellena cascarones / genera `cascarones/*.svg` |
 | `main.py` | `Game` base: bucle, controles, minimapa de sala |
 | `world.py` | Colisiones, puertas, portales, caché de niveles |
 | `svg_map.py` | SVG → segmentos, zonas, puertas, portales, sprites, jugador |
-| `enemigos.py` | Tipos, navegación, comportamiento. Lógica pura |
 | `armas.py` | Armas, jugador, proyectiles, `Combate`. Lógica pura |
+| `odio.py`, `inventario.py` | Odio por sala; bloques, mochila, krill. Lógica pura |
+| `enemigos.py`, `bestiario.py`, `marioneta.py`, `enemigo/` | Ver `DISENO_enemigos.md` |
 | `hud.py` | HUD 480×300 con pase wgpu propio |
 | `gpu.py` | Renderizador |
 | `shaders.wgsl` | Rayos (compute), escena, cielo, abismo, coral |
 | `materials.wgsl` | Material por textura y paralaje |
 | `effects.wgsl` | Portal, antorcha, lava, agua |
-| `sprites.wgsl`, `sprites.py` | Sprites y su atlas |
+| `sprites.wgsl`, `sprites.py` | Sprites, su atlas y efectos por sprite |
 | `paredes.py` | Cada segmento → prisma de 4 caras con uniones en inglete |
 | `textures.py` | `textures/<nombre>.png` o textura generada |
 | `audio.py`, `sonidos.py` | Ver `DISENO_audio.md` |
 | `test_red.py` | Garantías de la red en 2000 semillas |
-| `mapa_grande.py` | Mapa de estrés |
-| `ruido.py` | Prototipo de Colab; el motor no lo usa |
-| `parche_capas.py` | Parche ya aplicado; se puede borrar |
-| `maps/gen/` | Salas rellenas de una versión anterior; el juego no las lee |
+| `mapa_grande.py`, `ruido.py` | Mapa de estrés; prototipo de Colab que el motor no usa |
+| `parche_*.py` | Parches de un solo uso; se pueden borrar una vez aplicados |
+| `maps/gen/` | Salas de una versión anterior; el juego no las lee |
 
 ## 2. Formato SVG
 - Escala: `data-scale` en `<svg>`, unidades por metro (64). `y` crece hacia abajo.
@@ -64,30 +67,28 @@ Estado: diciembre de 2026.
 | Material | `data-material` (se hereda) | Ver abajo |
 
 Materiales especiales:
-- `coral`: pared calada. Se ve a través, pero sigue siendo sólida para paso, balas y vista.
+- `coral`: pared calada. Se ve a través, pero es sólida para paso, balas y vista.
 - `vacio`: muro invisible. Bloquea el paso; no se dibuja ni tapa la vista o las balas.
 - Otro nombre: se usa como textura (si no existe el PNG, sale la de piedra).
 
 Zonas especiales:
 - `data-ceiling="cielo"`: cielo generado por shader. El piso 1 lo usa entero.
-- `data-floor="abismo"`: foso con pinchos y profundidad. Para que no se pueda pisar, añadir
-  además un contorno con `data-material="vacio"` (ejemplo en `maps/nivel1.svg`).
-
-- `data-ceiling="cielo"` en solo una parte del techo abre un hueco por el que cae luz
-  inclinada con cáusticas (`abierto` y `luz_cielo` en `effects.wgsl`; inclinación en `SOL`).
-  La zona necesita también `data-floor`. Bajo agua, `abierto` aclara la superficie.
-  En el juego puede servir de refugio o de trampa (idea sin decidir).
+- `data-floor="abismo"`: foso con pinchos. Para que no se pise, añadir un contorno con
+  `data-material="vacio"` (ejemplo en `maps/nivel1.svg`).
+- `cielo` en solo parte del techo abre un hueco con luz inclinada y cáusticas (`abierto` y
+  `luz_cielo` en `effects.wgsl`; inclinación en `SOL`). La zona necesita también `data-floor`.
+  Bajo agua, `abierto` aclara la superficie. Usarlo como refugio o trampa está sin decidir.
 
 Detalles:
-- Texturas fijas, en este orden: `piedra`, `madera`, `baldosa`, `pasto`, `portal`, `cielo`, `abismo`.
+- Texturas fijas, en orden: `piedra`, `madera`, `baldosa`, `pasto`, `portal`, `cielo`, `abismo`.
 - `path`: `M L H V C S Q T A Z`. En arcos, separar las banderas con espacios.
 - Las curvas se trocean en tramos de unos 0.35 m (`PASO`).
 - `rect` admite `rx`, `ry`. Color de pared: `stroke` o `fill` `#rrggbb`, se hereda.
 - `transform` se hereda por `<g>`. `defs`, `metadata`, `clipPath` se ignoran.
 - `data-target` es relativo a la carpeta del mapa; `data-x/y` en unidades SVG.
 - `llenar.py` y `partida.py` leen anclas y apariciones **sin aplicar `transform`**.
-- `llenar.py` sobrescribe piso y techo de todas las zonas y el color de todo `stroke`:
-  un abismo o material puesto en un cascarón se puede perder. Añadirlo después de llenar.
+- `llenar.py` sobrescribe piso y techo de las zonas y el color de todo `stroke`: un abismo o
+  material puesto en un cascarón se puede perder. Añadirlo después de llenar.
 - Sprites: `textures/sprites/<nombre>.png` o `.svg`, 64×64.
 
 ## 3. Motor
@@ -96,7 +97,9 @@ Detalles:
 - Altura: 0 piso, 1 techo, cámara en 0.5. Todas las paredes miden lo mismo.
 - Colisiones en CPU; rayos en GPU. Solo caras delanteras.
 - Cada columna guarda los 4 impactos más cercanos (`CAPAS`), para ver a través del coral.
-  El patrón de huecos es la función `hueco`. Los sprites usan la profundidad de la pared opaca.
+  El patrón de huecos es `hueco`. Los sprites usan la profundidad de la pared opaca.
+- Sprite: 8 floats (posición, tamaño, código, `glow`, `z`, `giro`). El código empaqueta capa
+  del atlas (8 bits), material (2), efecto (8) y valor del efecto (6).
 - Sprite con `glow` > 1.5: su silueta se ve a través de las paredes (tecla `F`, 4 s).
 - `info` por pared: x = textura, y = es puerta, z = 1 coral, 2 vacío.
 - Bits de `effects`: 1 resplandor de portal, 2 antorcha.
@@ -104,104 +107,38 @@ Detalles:
   El abismo no pasa por `apply_effects`.
 
 ## 4. Pisos y salas
-- `RECETAS` (`partida.py`) define salas por piso y a qué pisos se baja: 7, 9, 10, 12, 14.
+- `RECETAS` (`partida.py`): salas por piso y a qué pisos se baja: 7, 9, 10, 12, 14.
   `SALAS_POR_PISO` de `red.py` solo lo usan `red.py` y su prueba.
 - El piso se genera al llegar; el anterior se descarta. No se puede subir.
 - Misma semilla e id de piso = mismo piso. Rutas alternativas: hasta 3 valores en `sigue`.
-- Cada sala ocupa una celda; puertas solo N/S/O/E con las vecinas (máximo 4).
-- Algoritmo en `ALGORITMO` (`red.py`), por defecto `ramas`; `BUCLES` (0.25) añade conexiones
-  entre vecinas sueltas. Disponibles: ramas, anillo, ocho, profundidad, mezcla, prim, kruskal,
-  wilson, caminata. Un algoritmo nuevo es `f(n, rng) -> Trazado` registrado en `ALGORITMOS`.
-- Tipos: inicio, combate, tesoro, llave, santuario, salida y jefe (último piso).
-  La salida es lejana (callejón si lo hay), tiene una puerta libre para la escalera y cerrarla
-  no aísla ninguna sala. El santuario sale del PageRank. `pagerank` admite `calor`.
+- Cada sala ocupa una celda; puertas N/S/O/E con las vecinas (máximo 4).
+- Algoritmo en `ALGORITMO` (`red.py`), por defecto `ramas`; `BUCLES` (0.25) añade conexiones.
+  Disponibles: ramas, anillo, ocho, profundidad, mezcla, prim, kruskal, wilson, caminata.
+  Uno nuevo es `f(n, rng) -> Trazado` registrado en `ALGORITMOS`.
+- Tipos: inicio, combate, tesoro, llave, santuario, salida y jefe (último piso). La salida es
+  lejana (callejón si lo hay), tiene puerta libre para la escalera y cerrarla no aísla salas.
+  El santuario sale del PageRank (`pagerank` admite `calor`).
 - Tamaños: chica 8 m (inicio, tesoro), mediana 18 m (llave, santuario, salida),
   grande 24 m (jefe); combate mediana o grande.
 - Llegada: 0.8 m hacia dentro del ancla (`ENTRADA`).
 - La puerta a la salida queda cerrada (radio 0, candado) hasta tomar la llave del piso.
 - Se puede volver a las salas; los enemigos quedan como estaban.
-- Mapa del piso (`Tab`): visitadas rellenas, vecinas con borde. Cada puerta muestra un icono.
+- Mapa del piso (`Tab`): visitadas rellenas, vecinas con borde; cada puerta muestra un icono.
 
 ### Interiores
 - `cascarones.py`: 11 formas (cuadrado, octágono, cruz, ele, hexágono, reloj, nichos, rotonda,
   cápsula, trébol, ondas) × 3 tamaños (8, 18, 24 m). Anclas a 0.8 m del borde.
 - `llenar.py`: salas de 8 m casi vacías (refugio). Las demás toman un arquetipo (crater, anillo,
-  flechas, ocho, reja, claro), coberturas al azar y coberturas extra para cortar líneas de
-  más de 12 m. Las líneas sobre fosos se dejan a propósito.
+  flechas, ocho, reja, claro), coberturas al azar y extras para cortar líneas de más de 12 m.
+  Las líneas sobre fosos se dejan a propósito.
 - Las piezas son islas: 1.8 m entre ejes y con el borde, 3 m libres ante cada ancla. Se valida
   que las cuatro puertas estén conectadas. El límite de 12 m es un objetivo, no una garantía.
 - Coral, fosos (`vacio` + `abismo`) y huecos de cielo los decide `llenar.py`.
 - Apariciones: 1, 3 o 5 enemigos y un objeto. Misma semilla y cascarón = mismo interior.
-- Nuevo arquetipo: función que recibe `Sala` y usa `poner`, `foso` o `claros`; se registra
-  en `ARQUETIPOS`. `python ver_salas.py` para revisarlo.
+- Nuevo arquetipo: función que recibe `Sala` y usa `poner`, `foso` o `claros`; se registra en
+  `ARQUETIPOS`. Revisar con `python ver_salas.py`.
 
-## 5. Combate
-Fauna de crustáceos (`enemigos.py`: `TIPOS`, `RANGOS`, `FAUNA`):
-
-| Tipo | Vida | Daño | Pisos | Comportamiento / respuesta |
-|---|---|---|---|---|
-| camaron | 45 | 8 | 1–5 | básico, rápido, frágil |
-| cangrejo | 140 | 18 | 1–3, 5 | lento; pinza izquierda (en pantalla) recibe 20 %: apuntar a su derecha |
-| pistola | 60 | 10 | 2, 3, 5 | camarón que dispara al instante y retrocede |
-| ermitano | 100 | 22 | 2, 4, 5 | parece roca; despierta a 2.5 m; el ruido no lo despierta |
-| langosta | 90 | 14 | 3–5 | proyectil; al despertar alerta a la sala; máx. 1 |
-| bogavante | 220 | 30 | 4, 5 | avisa y embiste en línea recta; si choca queda aturdido; máx. 1 |
-| jefe | 600 | 18 | 5 | 3 proyectiles |
-
-- Rangos por color (vida/daño/velocidad): pisos 1–2 coral, 3–4 rojo (×1.5/1.25/1.1),
-  5 violeta (×2.2/1.5/1.2). Una sala con el doble de odio inicial sube un rango.
-- Cangrejo, bogavante y jefe no se interrumpen. El cuchillo y la explosión ignoran el blindaje.
-- Tienen **orientación** y giran a velocidad limitada (`giro`): se les puede rodear. El blindaje
-  es el lado de la pinza grande según hacia dónde miran. Solo golpean lo que tienen delante.
-- Estados: dormido, persigue, ataca, embiste, recupera, dolor, muerto.
-- Navegación: rejilla de 0.25 m y un campo de distancias desde el jugador, compartido,
-  recalculado como mucho cada 0.25 s. Ignora las puertas. Despiertan al ver (10 m) o por ruido.
-
-### Sistema de enemigos
-| Archivo | Responsabilidad |
-|---|---|
-| `bestiario.py` | **Único sitio de definición**: cifras, piezas del cuerpo, voz, colores, pisos, animaciones |
-| `inventario.py` | Bloques, mochila, krill y botín por piso. Lógica pura |
-| `odio.py` | Odio por sala y compra de criaturas. Lógica pura |
-| `enemigos.py` | Navegación, comportamiento, orientación, cuadro y vista actuales, eventos de sonido |
-| `arte.py` | Dibuja cada cuadro con piezas: patas, pinzas, antenas, percebes |
-| `voces.py` | Sintetiza paso, alerta, ataca, dolor y muerte; `sounds/<tipo>_<evento>.wav` lo reemplaza |
-| `ver_enemigos.py` | Visor: tipos, rangos, estados, rotación y voces |
-
-- Cuadros `<tipo><rango>_<vista>_<estado><n>`; vistas `f` frente, `l` lado (se refleja con ancho
-  negativo), `e` espalda. Se dibujan al entrar en la sala; un PNG con ese nombre en
-  `textures/sprites/` reemplaza al generado.
-- La langosta tiene una segunda capa que brilla (`<tipo><rango>_luz_<n>`).
-- Límite de 256 imágenes por sala: hoy el peor caso ronda 180.
-- Enemigo nuevo: entrada en `TIPOS` y en `FAUNA`. Comportamiento nuevo: `Enemigo._pensar`.
-
-### Odio (`odio.py`)
-- Al crear el piso se sortea un total entre `a` y `b` (`ODIO_PISO`: 8–14, 14–22, 22–32, 32–44, 44–60)
-  y se reparte, redondeando hacia arriba, entre las salas de combate, llave y salida.
-- Cada criatura cuesta odio (`COSTE` en `bestiario.py`): camaron 1, pistola 2, ermitano 2,
-  cangrejo 3, langosta 3, bogavante 5. El jefe va aparte.
-- Al entrar, el odio libre de la sala compra criaturas (tope vivo: 4, 10 o 14 según tamaño).
-- Al matar, su odio pasa a otras salas, con preferencia por las cercanas (`CERCANIA`).
-  Con `POR_MUERTE = 1` el total se conserva. Las salas visitadas reciben refuerzos al volver.
-- Inicio, tesoro y santuario no tienen enemigos.
-- Las posiciones salen de la malla de navegación (no de las apariciones de `llenar.py`).
-- Se muestra «Odio aquí» en el HUD y el número en el mapa del piso (`Tab`).
-
-### Inventario (`inventario.py`)
-- Bloques de 4 elementos, 2 visibles; máximo 3. Contenido decidido al crearse; sellado hasta
-  el santuario. Solo se sueltan bloques enteros (`Z` `X` `C`) y se recogen con `E` (máx. 6 por sala).
-- Cada bloque tiene una **pista** (late, tintinea, gotea, cruje, está frío) que indica qué suele
-  llevar (`PISTAS`). El dibujo del bulto también la muestra.
-- Cada bloque quita un 8 % de velocidad.
-- Krill: continuo, no se suelta. Cada 8 de krill (y cada huevo cargado) suman olor en metros
-  (máx. 12): despierta enemigos a esa distancia de recorrido.
-- Santuario de entrega: **la sala de inicio de cada piso** (provisional). Al entrar se abre todo.
-  Restos, huevos y parásitos cambian el krill; vendas curan; balas; piezas y ofrendas se cuentan.
-- Krill: `H` gasta 10 y cura 15 (provisional).
-- Botín: 2 bloques en la sala de tesoro y a veces 1 en combate, llave y salida; más hondo, menos
-  bloques y más valiosos (`PROFUNDIDAD`). Krill suelto en algunas salas de combate.
-- Sin efecto todavía: piezas (injertos) y ofrendas. Morir lo pierde todo.
-- Los sprites de suelo usan ranuras registradas la primera vez que se entra a la sala.
+## 5. Combate, odio e inventario
 
 | Arma | Clase | Daño | Cadencia | Munición inicial |
 |---|---|---|---|---|
@@ -213,32 +150,66 @@ Fauna de crustáceos (`enemigos.py`: `TIPOS`, `RANGOS`, `FAUNA`):
 - Provisional: cada baja da 8 balas, 2 cartuchos y 25 % de una carga.
 - Jefe: hay que matarlo antes de tocar la meta. Al morir o ganar, `Enter` = partida nueva.
 
-Controles: `WASD`/flechas, `E` puerta, `Espacio` atacar, `Q` o `3`–`6` arma, `F` sentido,
-`Tab` mapa del piso, `E` recoger, `Z` `X` `C` soltar bloque, `H` comer krill, `M` minimapa, `1`/`2` efectos, `R` recargar shaders, `P` pausa,
-`[` `]` volumen, `Esc` salir.
+### Odio (`odio.py`)
+- Al crear el piso se sortea un total (`ODIO_PISO`: 8–14, 14–22, 22–32, 32–44, 44–60) y se
+  reparte, redondeando hacia arriba, entre las salas de combate, llave y salida.
+- Cada criatura cuesta odio (`COSTE`). El jefe va aparte.
+- Al entrar, el odio libre de la sala compra criaturas (tope vivo: 4, 10 o 14 según tamaño).
+- Al matar, su odio pasa a otras salas, preferentemente cercanas (`CERCANIA`). Con
+  `POR_MUERTE = 1` el total se conserva. Las salas visitadas reciben refuerzos al volver.
+- Inicio, tesoro y santuario no tienen enemigos.
+- Las posiciones salen de la malla de navegación (no de las apariciones de `llenar.py`).
+- Se muestra «Odio aquí» en el HUD y el número en el mapa del piso (`Tab`).
+
+### Inventario (`inventario.py`)
+- Bloques de 4 elementos, 2 visibles; máximo 3. Contenido decidido al crearse; sellado hasta el
+  santuario. Solo se sueltan enteros (`Z` `X` `C`) y se recogen con `E` (máx. 6 por sala).
+- Cada bloque tiene una **pista** (late, tintinea, gotea, cruje, está frío) que indica qué suele
+  llevar (`PISTAS`). El dibujo del bulto también la muestra.
+- Cada bloque quita un 8 % de velocidad.
+- Krill: continuo, no se suelta. Cada 8 de krill (y cada huevo cargado) suman olor en metros
+  (máx. 12): despierta enemigos a esa distancia de recorrido.
+- Santuario de entrega: **la sala de inicio de cada piso** (provisional). Al entrar se abre todo.
+  Restos, huevos y parásitos cambian el krill; vendas curan; balas; piezas y ofrendas se cuentan.
+- `H` gasta 10 de krill y cura 15 (provisional).
+- Botín: 2 bloques en tesoro y a veces 1 en combate, llave y salida; más hondo, menos bloques y
+  más valiosos (`PROFUNDIDAD`). Krill suelto en algunas salas de combate.
+- Sin efecto todavía: piezas (injertos) y ofrendas. Morir lo pierde todo.
+- Los sprites de suelo usan ranuras registradas al entrar por primera vez a la sala.
+
+Controles: `WASD`/flechas, `E` puerta y recoger, `Espacio` atacar, `Q` o `3`–`6` arma,
+`F` sentido, `Tab` mapa del piso, `Z` `X` `C` soltar bloque, `H` comer krill, `M` minimapa,
+`1`/`2` efectos, `R` recargar shaders y efectos, `P` pausa, `[` `]` volumen, `Esc` salir.
 
 ## 6. Cómo probar
 - `python test_red.py`.
 - `enemigos.py` y `armas.py` se prueban sin ventana: basta un nivel con arreglos `a`, `b`.
+- `python ver_marioneta.py <tipo>`: poses de un enemigo articulado (sin shaders).
 - Los shaders se pueden compilar y dibujar fuera de pantalla con una GPU por software
   (lavapipe/llvmpipe) y `wgpu`. Sirve para validar, no para medir rendimiento.
 - Dentro del juego, `R` recarga los shaders y conserva los anteriores si hay error.
 
 ## 7. Reglas que no se deben romper
 - El atlas y el buffer de sprites de una sala se fijan en su **primer dibujo**. Todos los
-  sprites (incluidos nombres alternativos y ranuras para balas, `RANURAS` = 40) se añaden antes.
-  Después solo se cambia `name` (uno ya registrado), `pos`, tamaño o `glow`. Ocultar: `height` 0.
+  sprites (nombres alternativos y ranuras para balas, `RANURAS` = 48, incluidos) se añaden antes.
+  Después solo se cambia `name` (ya registrado), `pos`, tamaño, `glow`, `giro`, efecto y valor.
+  Ocultar: `height` 0.
+- El atlas admite 256 imágenes por sala (8 bits de capa).
+- La capa `#n` (normales) debe quedar justo después de su imagen en el orden de nombres.
+- El bloque `// <efectos>` de `sprites.wgsl` se genera: no editarlo a mano.
 - `Renderer.cache` y `sprite_buffers` usan `id(level)`: vaciarlos al descartar niveles.
 - Un sonido nuevo debe estar en `CATALOGO` o `play` falla.
 - `juego.py` envuelve `renderer.draw` (HUD) y reemplaza `main.draw_minimap` (mapa del piso).
 - Cambiar el orden de `NAMES` obliga a cambiar `PASTO`, `PORTAL`, `CIELO`, `ABISMO` en WGSL.
-- La lógica de `red.py`, `enemigos.py` y `armas.py` no debe depender de pygame ni de la GPU.
+- La lógica de `red.py` y `armas.py` no depende de pygame ni de la GPU. `enemigos.py` tampoco;
+  `marioneta.py` usa pygame para las imágenes y `armas.py` no debe importarlo.
 
 ## 8. Diseño del juego
 ### Decidido
 - Roguelike de desesperación; no compite como shooter de acción.
 - Mundo marino, enemigos crustáceos y criaturas inventadas.
-- Los pisos bajan de aguas superficiales al abismo: allí hay menos cosas y criaturas más extrañas.
+- Cada enemigo es individual y modular: sus partes, animaciones y conducta son suyas.
+- Los pisos bajan de aguas superficiales al abismo: menos cosas y criaturas más extrañas.
 - Inventario por bloques con parte visible y parte oculta; se abandonan bloques completos.
 - Krill continuo y no abandonable.
 - Ciclo inspirado en los extraction shooters: un NPC en el santuario, salir a buscar al laberinto.
@@ -251,7 +222,7 @@ Controles: `WASD`/flechas, `E` puerta, `Espacio` atacar, `Q` o `3`–`6` arma, `
 - Cascarones fijos, interior generado cada partida y no guardado.
 
 ### Deseado, sin implementar
-- Faro o montaña en el cielo de los pisos 1 y 2 para orientar. En el 3 en adelante, no.
+- Faro o montaña en el cielo de los pisos 1 y 2 para orientar. Del 3 en adelante, no.
 - Puntos débiles horizontales en enemigos.
 - Columnas de distintas alturas. Marea y agua como mecánica.
 - Partículas en GPU (nieve marina, burbujas, tinta, sedimento, plancton).
@@ -276,11 +247,9 @@ Controles: `WASD`/flechas, `E` puerta, `Espacio` atacar, `Q` o `3`–`6` arma, `
 - Tono: horror o extraño y melancólico.
 
 ## 9. Pendientes técnicos
-- Probar el conjunto en hardware real: rendimiento del abismo, coral y pathfinding.
-- Arte y sonidos provisionales.
-- Tesoro y santuario sin contenido.
+- Probar el conjunto en hardware real: abismo, coral, pathfinding y enemigos articulados.
+- Arte y sonidos provisionales. Tesoro y santuario sin contenido.
 - El resplandor solo usa el primer portal del nivel.
 - `lava` afecta a todos los pisos; `agua` no se puede variar desde Python.
-- El sonido trata los muros `vacio` como paredes.
-- El minimapa de sala dibuja los muros `vacio`.
+- El sonido trata los muros `vacio` como paredes; el minimapa de sala los dibuja.
 - Escaleras de rutas distintas se ven iguales.

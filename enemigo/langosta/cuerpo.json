@@ -1,0 +1,16 @@
+{
+ "cola":{"img": "cola", "pos": [0, -0.44, 0.14], "tam": [0.36, 0.24], "fondo": 0.24, "material": 1},
+ "abdomen2":{"img": "segmento", "pos": [0, -0.29, 0.2], "tam": [0.28, 0.24], "fondo": 0.22, "material": 1},
+ "abdomen1":{"img": "segmento", "pos": [0, -0.15, 0.27], "tam": [0.34, 0.28], "fondo": 0.24, "material": 1},
+ "caparazon":{"img": "caparazon", "pos": [0, 0.03, 0.33], "tam": [0.4, 0.44], "fondo": 0.4, "material": 1},
+ "ojo_i":{"img": "ojo", "pos": [0.08, 0.17, 0.46], "tam": [0.14, 0.16], "lado": 1},
+ "ojo_d":{"img": "ojo", "pos": [-0.08, 0.17, 0.46], "tam": [0.14, 0.16], "lado": -1},
+ "antena_i":{"img": "antena", "pos": [0.07, 0.12, 0.45], "tam": [0.85, 0.85], "lado": 1, "grupo": "antenas", "efecto": "carga"},
+ "antena_d":{"img": "antena", "pos": [-0.07, 0.12, 0.45], "tam": [0.85, 0.85], "lado": -1, "grupo": "antenas", "efecto": "carga"},
+ "pata_i0":{"img": "pata", "pos": [0.15, 0.12, 0.21], "tam": [0.46, 0.42], "lado": 1, "giro": 14, "fase": 0.0, "material": 1},
+ "pata_i1":{"img": "pata", "pos": [0.15, 0.0, 0.21], "tam": [0.46, 0.42], "lado": 1, "giro": 0, "fase": 0.5, "material": 1},
+ "pata_i2":{"img": "pata", "pos": [0.15, -0.11, 0.21], "tam": [0.46, 0.42], "lado": 1, "giro": -14, "fase": 0.0, "material": 1},
+ "pata_d0":{"img": "pata", "pos": [-0.15, 0.12, 0.21], "tam": [0.46, 0.42], "lado": -1, "giro": 14, "fase": 0.5, "material": 1},
+ "pata_d1":{"img": "pata", "pos": [-0.15, 0.0, 0.21], "tam": [0.46, 0.42], "lado": -1, "giro": 0, "fase": 0.0, "material": 1},
+ "pata_d2":{"img": "pata", "pos": [-0.15, -0.11, 0.21], "tam": [0.46, 0.42], "lado": -1, "giro": -14, "fase": 0.5, "material": 1},
+ "chispas":{"img": "vacio", "pos": [0, 0.24, 0.68], "tam": [0.9, 0.7], "efecto": "chispas"}}

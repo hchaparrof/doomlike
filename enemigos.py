@@ -165,7 +165,7 @@ class Enemigo:
         self._pensar(dt, level, malla, jugador, golpear, disparar)
         movido = float(np.linalg.norm(self.pos - donde))
         if self.vivo and self.estado in ("persigue", "recupera"):
-            meta = self.pos - donde if movido > 1e-4 and not self.t.huye else jugador - self.pos
+            meta = self._mirar(donde, movido, jugador)
             self._girar(meta, self.t.giro * dt)
         anim = ("ataca" if self.estado in ("ataca", "embiste") else
                 self.estado if self.estado in ("dolor", "muerto") else
@@ -192,6 +192,25 @@ class Enemigo:
         d = (math.atan2(meta[1], meta[0]) - a + math.pi) % math.tau - math.pi
         a += max(-maximo, min(maximo, d))
         self.rumbo = np.array([math.cos(a), math.sin(a)])
+
+    # ---------- puntos que cada enemigo puede redefinir ----------
+    def imagenes(self):
+        return set(nombres(self.tipo, self.rango))
+
+    def _mirar(self, donde, movido, jugador):
+        return self.pos - donde if movido > 1e-4 and not self.t.huye else jugador - self.pos
+
+    def _destino(self, malla, jugador, huir):
+        return malla.siguiente(self.pos, huir)
+
+    def por_la_pinza(self, origen, direccion):
+        u = direccion / np.linalg.norm(direccion)
+        pinza = np.array([-self.rumbo[1], self.rumbo[0]])
+        desvio = origen + u * ((self.pos - origen) @ u) - self.pos
+        return desvio @ pinza > 0.05 or -u @ pinza > 0.7
+
+    def blindar(self, origen, direccion, d):
+        return max(1, int(d * self.t.blindaje)) if self.por_la_pinza(origen, direccion) else d
 
     def herir(self, dano):
         if not self.vivo:
@@ -249,7 +268,7 @@ class Enemigo:
                 self.estado, self.reloj = "ataca", self.t.aviso
                 self.rumbo = delta / max(dist, 1e-6)
             elif huir or not visto or dist > (self.t.alcance * 0.7 if self.t.huye else 0.6):
-                destino = malla.siguiente(self.pos, huir)
+                destino = self._destino(malla, jugador, huir)
                 if destino is not None:
                     v = destino - self.pos
                     n = np.linalg.norm(v)

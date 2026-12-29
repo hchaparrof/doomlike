@@ -1,0 +1,7 @@
+{"quieto":{"dur":2.0,"bucle":true,"pistas":{"caparazon":{"dz":[0,0.012,0]},"pinza_*":{"dz":[0,0.02,0]},"dedo_*":{"giro":[0,14,0,0]},"ojo_*":{"giro":[-6,6,-6]}}},
+ "camina":{"dur":0.55,"bucle":true,"pistas":{"pata_*":{"giro":[0,22,0,-12,0],"dz":[0,0.05,0,0,0]},"caparazon":{"dz":[0,0.02,0,0.02,0]},"ojo_*":{"giro":[-4,4,-4]}}},
+ "pellizco":{"bucle":false,"pistas":{"pinza_p":{"dy":[0,-0.08,0.3],"dz":[0,0.14,0.08]},"dedo_p":{"giro":[0,50,-4]}}},
+ "mazazo":{"bucle":false,"pistas":{"pinza_g":{"dz":[0,0.15,0.19,-0.06],"dy":[0,-0.1,-0.1,0.3],"giro":[0,-30,-45,40]},"dedo_g":{"giro":[0,35,55,-5]},"caparazon":{"dz":[0,0.05,0.07,-0.04]},"pata_*":{"giro":[0,8,10,-8]}}},
+ "guardia":{"dur":0.25,"bucle":false,"pistas":{"pinza_g":{"dx":[0,-0.3],"dy":[0,0.14],"dz":[0,0.03]},"caparazon":{"dz":[0,-0.05]},"ojo_*":{"dz":[0,-0.07]},"pata_*":{"giro":[0,10]}}},
+ "dolor":{"dur":0.2,"bucle":false,"pistas":{"*":{"dy":[-0.08,0]},"ojo_*":{"dz":[-0.08,0]},"dedo_*":{"giro":[40,0]}}},
+ "muerto":{"dur":0.7,"bucle":false,"pistas":{"*":{"alto":[1,0.25]},"pata_*":{"giro":[0,30]},"pinza_*":{"giro":[0,50]},"ojo_*":{"giro":[0,70]}}}}

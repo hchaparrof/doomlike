@@ -74,15 +74,6 @@ class Combate:
         self.rng = random.Random(seed)
         self.gracia = 1.0           # segundos sin que actúen al entrar
 
-    def _lado(self, e, origen, direccion, d):
-        """La pinza grande cubre su lado derecho: depende de hacia dónde mira."""
-        u = direccion / np.linalg.norm(direccion)
-        pinza = np.array([-e.rumbo[1], e.rumbo[0]])
-        desvio = origen + u * ((e.pos - origen) @ u) - e.pos    # por dónde pasa el disparo
-        if desvio @ pinza > 0.05 or -u @ pinza > 0.7:
-            return max(1, int(d * e.t.blindaje))
-        return d
-
     def _dano(self, e, d):
         vivo = e.vivo
         e.herir(d)
@@ -131,7 +122,7 @@ class Combate:
                     if e.vivo and d < e.t.radio and t < mejor:
                         mejor, blanco = t, e
                 if blanco:
-                    self._dano(blanco, self._lado(blanco, pos, fin - pos, a.dano))
+                    self._dano(blanco, blanco.blindar(pos, fin - pos, a.dano))
                 self.efectos.append([pos + (fin - pos) * max(mejor - 0.005, 0), 0.1])
         else:
             self.balas.append(Bala(pos.copy(), frente * a.velocidad, a.dano, True, a.radio))

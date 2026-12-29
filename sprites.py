@@ -10,6 +10,9 @@ NAMES = ["barril", "lampara", "planta"]
 
 def image(name):
     """PNG propio si existe; si no, el SVG. A ambos se les agrega grano."""
+    if ":" in name:                     # parte de un enemigo articulado
+        from marioneta import imagen
+        return imagen(name)
     folder = Path(__file__).parent / "textures" / "sprites"
     for file in (folder / f"{name}.png", folder / f"{name}.svg"):
         if file.exists():
@@ -44,6 +47,7 @@ def sprite_data(level, viewer=None):
     sprites = level.sprites
     if viewer is not None:
         sprites = sorted(sprites, key=lambda s: -np.linalg.norm(s["pos"] - viewer))
-    rows = [[*s["pos"], s["width"], s["height"], names.index(s["name"]), s["glow"], s["z"], 0]
+    rows = [[*s["pos"], s["width"], s["height"], names.index(s["name"]) + 256 * s.get("material", 0) + 1024 * s.get("efecto", 0)
+             + 262144 * round(63 * s.get("valor", 0)), s["glow"], s["z"], s.get("giro", 0.0)]
             for s in sprites]
     return np.array(rows or [[0] * 8], np.float32)     # el buffer no puede estar vacío

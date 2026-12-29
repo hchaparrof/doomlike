@@ -1,0 +1,18 @@
+{
+ "caracola":{"img": "_caracola", "pos": [0, -0.14, 0.34], "tam": [0.74, 0.7], "fondo": 0.6, "material": 1, "grupo": "caracola"},
+ "barril":{"img": "_barril", "pos": [0, -0.14, 0.33], "tam": [0.64, 0.66], "fondo": 0.56, "material": 1, "grupo": "barril"},
+ "escafandra":{"img": "_escafandra", "pos": [0, -0.1, 0.36], "tam": [0.7, 0.72], "fondo": 0.62, "material": 1, "grupo": "escafandra", "efecto": "ojo_buzo"},
+ "roca":{"img": "_roca", "pos": [0, 0.12, 0.14], "tam": [0.66, 0.34], "fondo": 0.5, "material": 1, "grupo": "disfraz"},
+ "abdomen":{"img": "_abdomen", "pos": [0, -0.14, 0.2], "tam": [0.4, 0.36], "fondo": 0.36, "material": 1, "grupo": "blando"},
+ "torax":{"img": "torax", "pos": [0, 0.07, 0.22], "tam": [0.36, 0.3], "fondo": 0.3, "material": 1, "grupo": "cuerpo"},
+ "ojo_i":{"img": "ojo", "pos": [0.08, 0.2, 0.38], "tam": [0.14, 0.2], "lado": 1, "grupo": "cuerpo", "avisa": ["pinzazo", "cabezazo", "rodar"]},
+ "ojo_d":{"img": "ojo", "pos": [-0.08, 0.2, 0.38], "tam": [0.14, 0.2], "lado": -1, "grupo": "cuerpo", "avisa": ["pinzazo", "cabezazo", "rodar"]},
+ "pinza_i":{"img": "palma", "pos": [0.24, 0.26, 0.17], "tam": [0.4, 0.4], "lado": 1, "material": 1, "grupo": "cuerpo", "avisa": ["pinzazo", "cabezazo", "rodar"]},
+ "dedo_i":{"img": "dedo", "padre": "pinza_i", "en": [-0.02, 0.05], "tam": [0.4, 0.4], "material": 1, "grupo": "cuerpo", "avisa": ["pinzazo", "cabezazo", "rodar"]},
+ "pata_i0":{"img": "pata", "pos": [0.18, 0.1, 0.16], "tam": [0.4, 0.34], "lado": 1, "giro": 10, "fase": 0.0, "material": 1, "grupo": "cuerpo"},
+ "pata_i1":{"img": "pata", "pos": [0.18, -0.02, 0.16], "tam": [0.4, 0.34], "lado": 1, "giro": -10, "fase": 0.5, "material": 1, "grupo": "cuerpo"},
+ "pinza_d":{"img": "palma", "pos": [-0.24, 0.26, 0.17], "tam": [0.28, 0.28], "lado": -1, "material": 1, "grupo": "cuerpo", "avisa": ["pinzazo", "cabezazo", "rodar"]},
+ "dedo_d":{"img": "dedo", "padre": "pinza_d", "en": [-0.02, 0.05], "tam": [0.28, 0.28], "material": 1, "grupo": "cuerpo", "avisa": ["pinzazo", "cabezazo", "rodar"]},
+ "pata_d0":{"img": "pata", "pos": [-0.18, 0.1, 0.16], "tam": [0.4, 0.34], "lado": -1, "giro": 10, "fase": 0.5, "material": 1, "grupo": "cuerpo"},
+ "pata_d1":{"img": "pata", "pos": [-0.18, -0.02, 0.16], "tam": [0.4, 0.34], "lado": -1, "giro": -10, "fase": 0.0, "material": 1, "grupo": "cuerpo"},
+ "brillos":{"img": "vacio", "pos": [0, 0.1, 0.34], "tam": [0.9, 0.8], "efecto": "estreno"}}

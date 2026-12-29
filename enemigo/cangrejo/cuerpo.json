@@ -1,0 +1,13 @@
+{"caparazon":{"img":"caparazon","pos":[0,0,0.27],"tam":[0.64,0.48],"fondo":0.46,"material":1},
+ "ojo_g":{"avisa":["mazazo","pellizco"],"img":"ojo","pos":[0.09,0.19,0.47],"tam":[0.16,0.18],"lado":1},
+ "ojo_p":{"avisa":["mazazo","pellizco"],"img":"ojo","pos":[-0.09,0.19,0.47],"tam":[0.16,0.18],"lado":-1},
+ "pinza_g":{"avisa":["mazazo"],"img":"palma","pos":[0.38,0.2,0.3],"tam":[0.42,0.42],"lado":1,"material":1,"efecto":"brillo_metal","grupo":"pinza_grande"},
+ "dedo_g":{"avisa":["mazazo"],"img":"dedo","padre":"pinza_g","en":[-0.02,0.05],"tam":[0.42,0.42],"material":1,"efecto":"brillo_metal","grupo":"pinza_grande"},
+ "pinza_p":{"avisa":["pellizco"],"img":"palma","pos":[-0.33,0.22,0.2],"tam":[0.25,0.25],"lado":-1,"material":1},
+ "dedo_p":{"avisa":["pellizco"],"img":"dedo","padre":"pinza_p","en":[-0.01,0.03],"tam":[0.25,0.25],"material":1},
+ "pata_g1":{"img":"pata","pos":[0.24,0.12,0.2],"tam":[0.46,0.42],"lado":1,"fase":0.0,"giro":16,"material":1},
+ "pata_g2":{"img":"pata","pos":[0.26,-0.03,0.2],"tam":[0.48,0.42],"lado":1,"fase":0.5,"giro":0,"material":1},
+ "pata_g3":{"img":"pata","pos":[0.22,-0.18,0.2],"tam":[0.44,0.42],"lado":1,"fase":0.0,"giro":-16,"material":1},
+ "pata_p1":{"img":"pata","pos":[-0.24,0.12,0.2],"tam":[0.46,0.42],"lado":-1,"fase":0.5,"giro":16,"material":1},
+ "pata_p2":{"img":"pata","pos":[-0.26,-0.03,0.2],"tam":[0.48,0.42],"lado":-1,"fase":0.0,"giro":0,"material":1},
+ "pata_p3":{"img":"pata","pos":[-0.22,-0.18,0.2],"tam":[0.44,0.42],"lado":-1,"fase":0.5,"giro":-16,"material":1}}

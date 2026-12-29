@@ -10,7 +10,7 @@ from armas import Combate, Jugador
 import arte
 import sprites
 import voces
-from enemigos import Enemigo, nombres
+from marioneta import crear
 from hud import H as H_HUD, W as W_HUD, Hud, PaseHud
 from odio import TOPE, Odio
 from inventario import MAX_BLOQUES, PISTAS, Mochila, crear_botin
@@ -224,9 +224,9 @@ class Juego(main.Game):
         if not tipos:
             return
         rango = self.odio.rango(i)
-        nuevos = [Enemigo(t, p, rango) for t, p in zip(tipos, sitios(c.malla, self.pos, len(tipos), rng))]
+        nuevos = [crear(t, p, rango) for t, p in zip(tipos, sitios(c.malla, self.pos, len(tipos), rng))]
         registrados = {s["name"] for s in level.sprites}
-        atlas = {n for e in nuevos for n in nombres(e.tipo, e.rango)} - registrados
+        atlas = {n for e in nuevos for n in e.imagenes()} - registrados
         level.sprites += [sprite(n, (0, 0)) for n in sorted(atlas)]
         for e in nuevos:
             level.sprites += e.crear_sprites()
@@ -275,6 +275,9 @@ class Juego(main.Game):
                 self.jugador.cambiar()
             elif key in ("3", "4", "5", "6"):
                 self.jugador.cambiar(["cuchillo", "pistola", "escopeta", "lanzador"][int(key) - 3])
+            elif key == "r":
+                from marioneta import compilar_efectos
+                compilar_efectos()      # antes de que Game recargue los shaders
             elif key == "f":
                 self.sentido = 4.0
             elif key == "enter" and (self.jugador.vida <= 0 or self.ganado):

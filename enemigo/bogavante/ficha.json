@@ -1,0 +1,3 @@
+{"vida":220,"vel":1.3,"alcance":8.0,"dano":30,"aviso":0.8,"pausa":1.8,"alto":0.85,"radio":0.45,
+ "firme":true,"embiste":7.0,"giro":2.5,"voz":[110,0.4,3],"cuerpo":{"percebes":4},
+ "coste":5,"unico":true,"pisos":{"4":1,"5":2}}
