@@ -9,9 +9,12 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from algoritmos import ALGORITMOS
+
 DIRS = {"N": (0, -1), "S": (0, 1), "O": (-1, 0), "E": (1, 0)}   # y crece hacia abajo
 OPUESTA = {"N": "S", "S": "N", "O": "E", "E": "O"}
 SALAS_POR_PISO = [7, 9, 10, 12, 14]
+ALGORITMO = "ramas"     # ver algoritmos.py; pruébalos con: python ver_red.py
 BUCLES = 0.25           # fracción de vecinos sin conectar que se conectan de más
 
 
@@ -41,34 +44,37 @@ class Piso:
         return d
 
 
-def _direccion(a, b):
-    delta = (b[0] - a[0], b[1] - a[1])
-    return next((k for k, v in DIRS.items() if v == delta), None)
-
-
 def _unir(a, b):
-    k = _direccion(a.celda, b.celda)
+    k = next(k for k, v in DIRS.items() if v == (b.celda[0] - a.celda[0], b.celda[1] - a.celda[1]))
     a.puertas[k] = b.id
     b.puertas[OPUESTA[k]] = a.id
 
 
-def _crecer(n, rng):
-    """Árbol sobre una rejilla: siempre conexo y con ramas."""
-    salas, usadas = [Sala(0, (0, 0))], {(0, 0): 0}
-    while len(salas) < n:
-        padre = rng.choice(salas)
-        dx, dy = rng.choice(list(DIRS.values()))
-        celda = (padre.celda[0] + dx, padre.celda[1] + dy)
-        if celda in usadas:
-            continue
-        vecinas = sum((celda[0] + x, celda[1] + y) in usadas for x, y in DIRS.values())
-        if vecinas > 1 and rng.random() < 0.8:      # evita bloques macizos
-            continue
-        nueva = Sala(len(salas), celda)
-        usadas[celda] = nueva.id
-        salas.append(nueva)
-        _unir(padre, nueva)
-    return salas
+def trazar(numero, n, rng, algoritmo, bucles):
+    """Trazado del algoritmo -> Piso, con 'bucles' de vecinos sueltos conectados."""
+    t = ALGORITMOS[algoritmo](n, rng)
+    ids = {c: i for i, c in enumerate(t.celdas)}
+    salas = [Sala(i, c) for c, i in ids.items()]
+    for arista in t.aristas:
+        a, b = sorted(ids[c] for c in arista)
+        _unir(salas[a], salas[b])
+    for s in salas:
+        for k in ("S", "E"):
+            j = ids.get((s.celda[0] + DIRS[k][0], s.celda[1] + DIRS[k][1]))
+            if j is not None and k not in s.puertas and rng.random() < bucles:
+                _unir(s, salas[j])
+    return Piso(numero, salas)
+
+
+def sin_cortar(piso, i):
+    """¿Se puede cerrar la sala i sin aislar a las demás?"""
+    vistas, cola = {0, i}, [0]
+    while cola:
+        for j in piso.salas[cola.pop()].puertas.values():
+            if j not in vistas:
+                vistas.add(j)
+                cola.append(j)
+    return len(vistas) == len(piso.salas)
 
 
 def pagerank(piso, calor=None, d=0.85):
@@ -88,25 +94,17 @@ def pagerank(piso, calor=None, d=0.85):
     return r
 
 
-def crear_piso(numero, n, seed, ultimo=False):
+def crear_piso(numero, n, seed, ultimo=False, algoritmo=None, bucles=None):
     rng = random.Random(f"{seed}-piso{numero}")
-    piso = Piso(numero, _crecer(n, rng))
+    piso = trazar(numero, n, rng, algoritmo or ALGORITMO, BUCLES if bucles is None else bucles)
     salas = piso.salas
 
-    # La salida es el callejón más lejano: cerrarla no bloquea nada más
+    # Salida: lejana, con una puerta libre para la escalera y que cerrarla no aísle nada.
+    # Se prefieren los callejones.
     dist = piso.distancias(0)
-    hojas = [s for s in salas[1:] if len(s.puertas) == 1]
-    salida = max(hojas, key=lambda s: dist[s.id])
+    orden = sorted(salas[1:], key=lambda s: (len(s.puertas) == 1, dist[s.id]), reverse=True)
+    salida = next(s for s in orden if len(s.puertas) < 4 and sin_cortar(piso, s.id))
     piso.salida = salida.id
-
-    # Bucles (nunca hacia la salida)
-    celdas = {s.celda: s for s in salas}
-    for s in salas:
-        for k in ("S", "E"):
-            otra = celdas.get((s.celda[0] + DIRS[k][0], s.celda[1] + DIRS[k][1]))
-            if (otra and k not in s.puertas and salida not in (s, otra)
-                    and rng.random() < BUCLES):
-                _unir(s, otra)
 
     salas[0].tipo = "inicio"
     salida.tipo = "jefe" if ultimo else "salida"

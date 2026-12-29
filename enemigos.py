@@ -1,36 +1,15 @@
 """Navegación y comportamiento. Lógica pura: solo usa level.a / level.b."""
 import heapq
 import math
-from dataclasses import dataclass
+import time
 
 import numpy as np
 
+from bestiario import CUADROS, FAUNA, RANGOS, TIPOS, UNICOS, VISTAS, nombres
 from world import collide
 
 CELDA = 0.25
 CLARO = 0.35                # distancia mínima del centro al eje de una pared
-
-
-@dataclass(frozen=True)
-class Tipo:
-    vida: int
-    vel: float
-    alcance: float          # distancia a la que ataca
-    dano: int
-    aviso: float            # segundos de preparación: la ventana para esquivar
-    pausa: float
-    alto: float
-    radio: float = 0.3      # para recibir impactos
-    proyectil: float = 0.0  # velocidad; 0 = golpe o disparo instantáneo
-    huye: float = 0.0       # retrocede si el jugador está más cerca que esto
-
-
-TIPOS = {
-    "bruto":     Tipo(60, 2.2, 0.9, 12, 0.35, 0.6, 0.75),
-    "tirador":   Tipo(40, 1.6, 7.0, 8, 0.70, 1.2, 0.70, huye=2.5),
-    "escupidor": Tipo(50, 1.3, 8.0, 15, 0.60, 1.5, 0.65, proyectil=4.5, huye=3.0),
-    "jefe":      Tipo(400, 1.5, 9.0, 18, 0.60, 0.9, 0.95, radio=0.45, proyectil=5.5),
-}
 
 
 def cruz(u, v):
@@ -82,24 +61,38 @@ class Malla:
                 continue                                    # no cortar esquinas
             yield (i, j), CELDA * (1.414 if dx and dy else 1.0)
 
+    def _vecindario(self):
+        """Lista de vecinas por índice plano; se calcula una sola vez por sala."""
+        self.ady = [()] * (self.w * self.h)
+        for x, y in np.argwhere(self.libre).tolist():
+            self.ady[x * self.h + y] = [(i * self.h + j, d) for (i, j), d in self.vecinas((x, y))]
+
     def actualizar(self, jugador):
         """Dijkstra desde el jugador; solo cuando cambia de celda."""
         meta = self.celda(jugador)
-        if meta == self.meta:
+        ahora = time.perf_counter()
+        if meta == self.meta or ahora - getattr(self, "ultimo", 0) < 0.25:
             return
-        self.meta = meta
-        dist = np.full((self.w, self.h), np.inf)
-        dist[meta] = 0
-        cola = [(0.0, meta)]
+        self.ultimo, self.meta = ahora, meta
+        if not hasattr(self, "ady"):
+            self._vecindario()
+        inicio = meta[0] * self.h + meta[1]
+        if not self.ady[inicio]:            # jugador pegado a una pared
+            self.ady[inicio] = [(i * self.h + j, d) for (i, j), d in self.vecinas(meta)]
+        dist = [math.inf] * len(self.ady)
+        dist[inicio] = 0.0
+        cola = [(0.0, inicio)]
+        ady, sacar, meter = self.ady, heapq.heappop, heapq.heappush
         while cola:
-            d, c = heapq.heappop(cola)
+            d, c = sacar(cola)
             if d > dist[c]:
                 continue
-            for n, paso in self.vecinas(c):
-                if d + paso < dist[n]:
-                    dist[n] = d + paso
-                    heapq.heappush(cola, (d + paso, n))
-        self.dist = dist
+            for n, paso in ady[c]:
+                nueva = d + paso
+                if nueva < dist[n]:
+                    dist[n] = nueva
+                    meter(cola, (nueva, n))
+        self.dist = np.array(dist).reshape(self.w, self.h)
 
     def siguiente(self, p, alejarse=False):
         """Centro de la celda vecina que acerca (o aleja) del jugador."""
@@ -112,15 +105,93 @@ class Malla:
 
 
 class Enemigo:
-    def __init__(self, tipo, pos, escala_vida=1.0):
-        self.tipo, self.t = tipo, TIPOS[tipo]
+    def __init__(self, tipo, pos, rango=0):
+        self.tipo, self.t, self.rango = tipo, TIPOS[tipo], rango
+        vida, self.fuerza, self.rapidez = RANGOS[rango]
         self.pos = np.array(pos, float)
-        self.vida = self.vida_max = int(self.t.vida * escala_vida)
+        self.vida = self.vida_max = int(self.t.vida * vida)
         self.estado, self.reloj, self.sprite = "dormido", 0.0, None
+        a = (self.pos[0] * 7.3 + self.pos[1] * 3.1) % math.tau
+        self.rumbo = np.array([math.cos(a), math.sin(a)])      # hacia dónde mira
+        self.tiempo, self.anim, self.antes, self.recorrido = 0.0, "quieto", "dormido", 0.0
+        self.eventos, self.cuerpo, self.luz = [], None, None
 
     @property
     def vivo(self):
         return self.estado != "muerto"
+
+    @property
+    def dano(self):
+        return int(self.t.dano * self.fuerza)
+
+    def crear_sprites(self):
+        base = dict(pos=self.pos.copy(), width=self.t.alto, height=self.t.alto, z=0.0, glow=0.0)
+        self.cuerpo = dict(base, name=f"{self.tipo}{self.rango}_f_quieto0")
+        if self.t.cuerpo.get("brilla"):
+            self.luz = dict(base, name=f"{self.tipo}{self.rango}_luz_0", glow=1.0)
+        return [s for s in (self.cuerpo, self.luz) if s]
+
+    def pintar(self, observador, marcado=False):
+        """Elige cuadro, vista y reflejo según dónde mira y desde dónde lo ven."""
+        v = self.pos - observador
+        v = v / max(np.linalg.norm(v), 1e-6)
+        cara = -float(self.rumbo @ v)                        # 1 = te mira de frente
+        vista = "f" if cara > 0.6 else "e" if cara < -0.6 else "l"
+        estado = self.anim
+        if estado not in VISTAS[vista]:
+            if estado == "quieto" and vista != "f":
+                estado = "camina"
+            else:
+                vista = "f"
+        n, fps = CUADROS[estado]
+        if self.anim == "ataca":
+            i = 2 if self.estado == "embiste" else min(1, int((1 - self.reloj / self.t.aviso) * 2))
+        elif self.anim == "muerto":
+            i = min(n - 1, int(self.tiempo * fps))
+        else:
+            i = 0 if estado != self.anim else int(self.tiempo * fps) % n
+        derecha = float(self.rumbo[1] * v[0] - self.rumbo[0] * v[1])      # ¿mira a tu derecha?
+        ancho = -self.t.alto if vista == "l" and derecha < 0 else self.t.alto
+        self.cuerpo.update(name=f"{self.tipo}{self.rango}_{vista}_{estado}{i}", pos=self.pos.copy(),
+                           width=ancho, glow=2.0 if marcado and self.vivo else 0.0)
+        if self.luz:
+            visible = vista == "f" and self.vivo and self.anim != "oculto"
+            self.luz.update(name=f"{self.tipo}{self.rango}_luz_{int(self.tiempo * 6) % 4}",
+                            pos=self.pos.copy(), height=self.t.alto if visible else 0.0)
+
+    def actualizar(self, dt, level, malla, jugador, golpear, disparar):
+        """Piensa, gira, anima y anota qué sonidos hizo."""
+        donde = self.pos.copy()
+        self._pensar(dt, level, malla, jugador, golpear, disparar)
+        movido = float(np.linalg.norm(self.pos - donde))
+        if self.vivo and self.estado in ("persigue", "recupera"):
+            meta = self.pos - donde if movido > 1e-4 and not self.t.huye else jugador - self.pos
+            self._girar(meta, self.t.giro * dt)
+        anim = ("ataca" if self.estado in ("ataca", "embiste") else
+                self.estado if self.estado in ("dolor", "muerto") else
+                "oculto" if self.estado == "dormido" and self.t.emboscada else
+                "camina" if movido > 1e-4 else "quieto")
+        self.tiempo = 0.0 if anim != self.anim else self.tiempo + dt
+        self.anim = anim
+        if self.estado != self.antes:
+            evento = {"ataca": "ataca", "dolor": "dolor", "muerto": "muerte"}.get(self.estado)
+            if self.antes == "dormido" and self.vivo:
+                evento = "alerta"
+            if evento:
+                self.eventos.append(f"{self.tipo}_{evento}")
+            self.antes = self.estado
+        self.recorrido += movido
+        if self.recorrido > 0.6:
+            self.recorrido = 0.0
+            self.eventos.append(f"{self.tipo}_paso")
+
+    def _girar(self, meta, maximo):
+        if np.linalg.norm(meta) < 1e-6:
+            return
+        a = math.atan2(self.rumbo[1], self.rumbo[0])
+        d = (math.atan2(meta[1], meta[0]) - a + math.pi) % math.tau - math.pi
+        a += max(-maximo, min(maximo, d))
+        self.rumbo = np.array([math.cos(a), math.sin(a)])
 
     def herir(self, dano):
         if not self.vivo:
@@ -128,12 +199,24 @@ class Enemigo:
         self.vida -= dano
         if self.vida <= 0:
             self.estado = "muerto"
-        elif self.tipo != "jefe":
+        elif not self.t.firme:
             self.estado, self.reloj = "dolor", 0.2      # interrumpe su ataque
         elif self.estado == "dormido":
             self.estado = "persigue"
 
-    def actualizar(self, dt, level, malla, jugador, golpear, disparar):
+    def _embestir(self, dt, level, jugador, golpear):
+        paso = self.rumbo * self.t.embiste * self.rapidez * dt
+        if toque_pared(level, self.pos, self.pos + paso + self.rumbo * 0.4) is not None:
+            self.estado, self.reloj = "dolor", 1.5      # chocó: aturdido, a castigar
+            return
+        self.pos = collide(level, self.pos + paso)
+        if np.linalg.norm(jugador - self.pos) < 0.8:
+            golpear(self.dano)
+            self.estado, self.reloj = "recupera", self.t.pausa
+        elif self.reloj <= 0:
+            self.estado, self.reloj = "recupera", self.t.pausa
+
+    def _pensar(self, dt, level, malla, jugador, golpear, disparar):
         if not self.vivo:
             return
         delta = jugador - self.pos
@@ -141,17 +224,22 @@ class Enemigo:
         visto = se_ven(level, self.pos, jugador)
         self.reloj -= dt
         if self.estado == "dormido":
-            if visto and dist < 10:
-                self.estado, self.reloj = "persigue", 0.5
+            if visto and dist < (self.t.emboscada or 10):
+                self.estado, self.reloj = "persigue", 0.3 if self.t.emboscada else 0.5
         elif self.estado == "dolor":
             if self.reloj <= 0:
                 self.estado = "persigue"
+        elif self.estado == "embiste":
+            self._embestir(dt, level, jugador, golpear)
         elif self.estado == "ataca":                    # quieto mientras avisa
             if self.reloj <= 0:
+                if self.t.embiste:                      # el rumbo se fijó al avisar
+                    self.estado, self.reloj = "embiste", 1.2
+                    return
                 if self.t.proyectil:
                     disparar(self, delta / max(dist, 1e-6))
-                elif visto and dist <= self.t.alcance + 0.3:
-                    golpear(self.t.dano)
+                elif visto and dist <= self.t.alcance + 0.3 and delta @ self.rumbo > 0.3 * dist:
+                    golpear(self.dano)
                 self.estado, self.reloj = "recupera", self.t.pausa
         else:                                           # persigue o recupera
             huir = visto and dist < self.t.huye
@@ -159,10 +247,12 @@ class Enemigo:
                 self.estado = "persigue"
             if self.estado == "persigue" and self.reloj <= 0 and visto and dist <= self.t.alcance:
                 self.estado, self.reloj = "ataca", self.t.aviso
+                self.rumbo = delta / max(dist, 1e-6)
             elif huir or not visto or dist > (self.t.alcance * 0.7 if self.t.huye else 0.6):
                 destino = malla.siguiente(self.pos, huir)
                 if destino is not None:
                     v = destino - self.pos
                     n = np.linalg.norm(v)
                     if n > 1e-6:
-                        self.pos = collide(level, self.pos + v / n * min(self.t.vel * dt, n))
+                        avance = min(self.t.vel * self.rapidez * dt, n)
+                        self.pos = collide(level, self.pos + v / n * avance)

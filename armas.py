@@ -70,15 +70,26 @@ class Combate:
     def __init__(self, level, enemigos, jugador, seed=0):
         self.level, self.enemigos, self.jugador = level, enemigos, jugador
         self.malla = Malla(level)
-        self.balas, self.efectos, self.eventos = [], [], []     # efectos: [pos, tiempo]
+        self.balas, self.efectos, self.eventos, self.esquirlas = [], [], [], []     # efectos: [pos, tiempo]
         self.rng = random.Random(seed)
         self.gracia = 1.0           # segundos sin que actúen al entrar
+
+    def _lado(self, e, origen, direccion, d):
+        """La pinza grande cubre su lado derecho: depende de hacia dónde mira."""
+        u = direccion / np.linalg.norm(direccion)
+        pinza = np.array([-e.rumbo[1], e.rumbo[0]])
+        desvio = origen + u * ((e.pos - origen) @ u) - e.pos    # por dónde pasa el disparo
+        if desvio @ pinza > 0.05 or -u @ pinza > 0.7:
+            return max(1, int(d * e.t.blindaje))
+        return d
 
     def _dano(self, e, d):
         vivo = e.vivo
         e.herir(d)
         if vivo:
-            self.eventos.append(("dolor" if e.vivo else "muerte", e.pos.copy()))
+            for _ in range(min(3, e.t.cuerpo["percebes"])):     # saltan percebes
+                a = self.rng.uniform(0, math.tau)
+                self.esquirlas.append([e.pos.copy(), np.array([math.cos(a), math.sin(a)]) * 1.5, 0.4, 1.0, 0.5])
             if not e.vivo:          # provisional: cada baja repone algo
                 self.jugador.municion["balas"] += 8
                 self.jugador.municion["cartuchos"] += 2
@@ -88,7 +99,7 @@ class Combate:
         """El sonido rodea las paredes: usa la distancia de recorrido."""
         self.malla.actualizar(pos)
         for e in self.enemigos:
-            if e.estado == "dormido" and self.malla.dist[self.malla.celda(e.pos)] < alcance:
+            if e.estado == "dormido" and not e.t.emboscada and self.malla.dist[self.malla.celda(e.pos)] < alcance:
                 e.estado = "persigue"
 
     def atacar(self, pos, angulo):
@@ -120,7 +131,7 @@ class Combate:
                     if e.vivo and d < e.t.radio and t < mejor:
                         mejor, blanco = t, e
                 if blanco:
-                    self._dano(blanco, a.dano)
+                    self._dano(blanco, self._lado(blanco, pos, fin - pos, a.dano))
                 self.efectos.append([pos + (fin - pos) * max(mejor - 0.005, 0), 0.1])
         else:
             self.balas.append(Bala(pos.copy(), frente * a.velocidad, a.dano, True, a.radio))
@@ -132,7 +143,7 @@ class Combate:
         for g in angulos:
             c, s = math.cos(g), math.sin(g)
             v = np.array([c * direccion[0] - s * direccion[1], s * direccion[0] + c * direccion[1]])
-            self.balas.append(Bala(e.pos.copy(), v * e.t.proyectil, e.t.dano, False))
+            self.balas.append(Bala(e.pos.copy(), v * e.t.proyectil, e.dano, False))
         self.eventos.append(("disparo", e.pos.copy()))
 
     def _mover_balas(self, dt, pos):
@@ -175,8 +186,19 @@ class Combate:
         self.malla.actualizar(pos)
         if self.gracia <= 0:
             for e in self.enemigos:
+                dormia = e.estado == "dormido"
                 e.actualizar(dt, self.level, self.malla, pos, j.danar, self._disparo_enemigo)
+                if dormia and e.t.alarma and e.estado != "dormido":
+                    for otro in self.enemigos:
+                        if otro.estado == "dormido" and not otro.t.emboscada:
+                            otro.estado = "persigue"
         self._mover_balas(dt, pos)
+        for q in self.esquirlas:                       # [pos, vel, z, vz, vida]
+            q[0], q[2], q[3], q[4] = q[0] + q[1] * dt, max(0, q[2] + q[3] * dt), q[3] - 5 * dt, q[4] - dt
+        self.esquirlas = [q for q in self.esquirlas if q[4] > 0]
+        for e in self.enemigos:
+            self.eventos += [(n, e.pos.copy()) for n in e.eventos]
+            e.eventos.clear()
         vivos = [e for e in self.enemigos if e.vivo]
         for i, e in enumerate(vivos):                   # que no se amontonen
             for o in vivos[i + 1:]:

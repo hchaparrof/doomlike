@@ -1,5 +1,5 @@
 """python test_red.py : comprueba las garantías de la red en muchas semillas."""
-from red import DIRS, OPUESTA, crear_partida
+from red import DIRS, OPUESTA, crear_partida, sin_cortar
 
 for seed in range(2000):
     for p in crear_partida(seed):
@@ -12,5 +12,5 @@ for seed in range(2000):
         tipos = [s.tipo for s in p.salas]
         for t in ("inicio", "llave", "tesoro", "santuario"):
             assert tipos.count(t) == 1, (seed, t)
-        assert len(p.salas[p.salida].puertas) == 1, "la salida debe ser un callejón"
+        assert len(p.salas[p.salida].puertas) < 4 and sin_cortar(p, p.salida)
 print("OK: 2000 semillas")
