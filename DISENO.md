@@ -106,6 +106,18 @@ Detalles:
 - `lava` y `agua` (altura fija 0.25) están **siempre activas** en `apply_effects`.
   El abismo no pasa por `apply_effects`.
 
+### Partículas (`particulas.py`, `particulas.wgsl`)
+- 8192 en GPU: 1536 de ambiente (nieve marina, plancton) y el resto en anillo.
+- `renderer.particulas.emitir(tipo, pos)`; aspecto de cada tipo en `estilo()` del `.wgsl`.
+- Portales y sprites `lampara` emiten solos. Al cambiar de sala se borran.
+- Las tapan las paredes (con los `hits`) y el minimapa; los sprites no.
+
+### Bancos de krill (`krill.py`)
+- 0 a 2 por sala (1 en la de inicio, ninguno en la del jefe), de 6 a 14 krill cada uno.
+- Huyen, se cansan y chocan en CPU; la nube (384 partículas por banco) va en GPU.
+- Estar dentro suma krill a la mochila (y por tanto olor).
+- Los crustáceos sueltan sangre al morir; `tinta` queda para criaturas con tinta.
+
 ## 4. Pisos y salas
 - `RECETAS` (`partida.py`): salas por piso y a qué pisos se baja: 7, 9, 10, 12, 14.
   `SALAS_POR_PISO` de `red.py` solo lo usan `red.py` y su prueba.

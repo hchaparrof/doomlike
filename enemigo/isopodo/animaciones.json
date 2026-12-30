@@ -1,0 +1,9 @@
+{"quieto":{"dur":2.6,"bucle":true,"pistas":{"antena_*":{"giro":[-8,8,-8]},"placa*":{"dz":[0,0.012,0]}}},
+ "camina":{"dur":0.9,"bucle":true,"pistas":{"pata_*":{"giro":[0,22,0,-14,0],"dz":[0,0.04,0,0,0]},"placa0":{"dz":[0,0.03,0,0,0]},"placa1":{"dz":[0,0,0.03,0,0]},"placa2":{"dz":[0,0,0,0.03,0]},"antena_*":{"giro":[-5,5,-5]}}},
+ "oculto":{"dur":3.0,"bucle":true,"pistas":{"bola":{"dz":[0,0.015,0]}}},
+ "nevada":{"dur":1.2,"bucle":false,"pistas":{"bola":{"giro":[0,-25,25,-30,30,-20,20,0],"dz":[0,0.08,0,0.1,0]}}},
+ "mordisco":{"bucle":false,"pistas":{"cabeza":{"dy":[0,-0.08,-0.1,0.22],"dz":[0,0.1,0.14,-0.05]},"ojo_*":{"dy":[0,-0.08,-0.1,0.22],"dz":[0,0.1,0.14,-0.05]},"antena_*":{"giro":[0,25,35,-20]}}},
+ "rodar":{"bucle":false,"pistas":{"cabeza":{"dz":[0,-0.1,-0.18],"dy":[0,-0.1,-0.2]},"ojo_*":{"dz":[0,-0.1,-0.18],"dy":[0,-0.1,-0.2]},"cola":{"dy":[0,0.15,0.3],"dz":[0,0.1,0.15]},"placa*":{"dz":[0,0.06,0.1]}}},
+ "rueda":{"dur":0.5,"bucle":true,"pistas":{"bola":{"giro":[0,-90,-180,-270,-360]}}},
+ "dolor":{"dur":0.3,"bucle":false,"pistas":{"*":{"dy":[-0.07,0]},"antena_*":{"giro":[40,0]}}},
+ "muerto":{"dur":1.0,"bucle":false,"pistas":{"*":{"alto":[1,0.3]},"antena_*":{"giro":[0,95]},"pata_*":{"giro":[0,55]}}}}

@@ -26,6 +26,7 @@ Añadir `sprites.wgsl` si se toca el dibujo común.
 | ermitano | articulado | 2, 4, 5 |
 | langosta | articulado | 3–5 |
 | bogavante | articulado | 4, 5 |
+| isopodo | articulado | 4, 5 |
 | jefe | anterior | 5 |
 
 ## Carpeta de un enemigo

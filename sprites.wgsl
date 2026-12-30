@@ -93,6 +93,25 @@ fn fx_fantasma(uv: vec2f, valor: f32, base: vec4f) -> vec4f {
     return vec4f(0.75 + brillo, 0.85, 0.95, valor * alfa);
 }
 
+// Nieve marina: copos que caen despacio, unos más brillantes que otros.
+fn fx_nieve(uv: vec2f, valor: f32, base: vec4f) -> vec4f {
+    var luz = 0.0;
+    for (var i = 1u; i <= 22u; i++) {
+        let azar = fract(sin(f32(i) * vec2f(37.1, 91.7)) * 43758.5);
+        let y = fract(azar.y - u.time * (0.05 + 0.08 * azar.x));
+        let p = vec2f(0.08 + 0.84 * azar.x + 0.03 * sin(u.time + f32(i)), y);
+        luz += exp(-length((uv - p) * vec2f(1.4, 1.0)) * (70.0 + 60.0 * azar.y)) * sin(y * 3.14159) * 2.2;
+    }
+    return vec4f(0.8, 0.93, 1.0, clamp(luz * valor, 0.0, 0.9));
+}
+
+// El surco: una franja oscura de sedimento removido por donde pasó.
+fn fx_surco(uv: vec2f, valor: f32, base: vec4f) -> vec4f {
+    let q = (uv - vec2f(0.5)) * 2.0;
+    let turbio = 0.8 + 0.2 * sin(uv.x * 23.0 + u.time * 2.0) * sin(uv.y * 11.0);
+    return vec4f(0.03, 0.05, 0.08, valor * clamp(1.0 - dot(q, q), 0.0, 1.0) * turbio * 0.85);
+}
+
 // Remolino: brazos en espiral y burbujas que caen hacia el centro.
 fn fx_remolino(uv: vec2f, valor: f32, base: vec4f) -> vec4f {
     let q = (uv - 0.5) * 2.0;
@@ -114,8 +133,10 @@ fn aplicar_fx(id: u32, uv: vec2f, valor: f32, base: vec4f) -> vec4f {
         case 4u: { return fx_estreno(uv, valor, base); }
         case 5u: { return fx_fantasma(uv, valor, base); }
         case 6u: { return fx_fotoforos(uv, valor, base); }
-        case 7u: { return fx_ojo_buzo(uv, valor, base); }
-        case 8u: { return fx_remolino(uv, valor, base); }
+        case 7u: { return fx_nieve(uv, valor, base); }
+        case 8u: { return fx_ojo_buzo(uv, valor, base); }
+        case 9u: { return fx_remolino(uv, valor, base); }
+        case 10u: { return fx_surco(uv, valor, base); }
         default: { return vec4f(0.0); }
     }
 }

@@ -116,6 +116,8 @@ class Combate:
                 g = angulo + self.rng.uniform(-a.dispersion, a.dispersion)
                 fin = pos + a.alcance * np.array([math.cos(g), math.sin(g)])
                 pared = toque_pared(self.level, pos, fin)
+                for e in vivos:
+                    getattr(e, "rayo", lambda *a: None)(pos, fin, pared)
                 mejor, blanco = 1.0 if pared is None else pared, None
                 for e in vivos:
                     d, t = al_segmento(e.pos, pos, fin)

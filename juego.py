@@ -11,6 +11,7 @@ import arte
 import sprites
 import voces
 from marioneta import crear
+from krill import Banco
 from hud import H as H_HUD, W as W_HUD, Hud, PaseHud
 from odio import TOPE, Odio
 from inventario import MAX_BLOQUES, PISTAS, Mochila, crear_botin
@@ -242,6 +243,7 @@ class Juego(main.Game):
             if not e.vivo and not getattr(e, "cobrado", False):
                 e.cobrado = True
                 self.odio.morir(i, e.tipo)
+                self.renderer.particulas.emitir("sangre", e.pos)
 
     def _entrar(self):
         self.sala = self.world.path
@@ -306,6 +308,8 @@ class Juego(main.Game):
         self._cobrar()
         self._botin(dt)
         self._sprites()
+        self._particulas()
+        self._krill(dt)
         for nombre, pos in c.eventos:
             self.audio.play(nombre, pos=pos)
         c.eventos.clear()
@@ -324,6 +328,44 @@ class Juego(main.Game):
                 s.update(name=nombre, pos=pos.copy(), width=alto, height=alto, z=z[0] if z else 0.45 - alto / 2, glow=0 if z else 1)
             else:
                 s["height"] = 0.0
+
+    def _particulas(self):
+        """Impactos y estelas de proyectiles."""
+        fx = self.renderer.particulas
+        nuevos = {id(p): p for p, _ in self.combate.efectos}
+        for clave, p in nuevos.items():
+            if clave not in self.impactos:
+                fx.emitir("chispa", p)
+        self.impactos = set(nuevos)
+        for b in self.combate.balas:
+            fx.emitir("estela", b.pos)
+
+    impactos = frozenset()
+
+    def footsteps(self, distance):
+        paso = self.walked + distance >= main.ZANCADA
+        super().footsteps(distance)
+        if paso:
+            self.renderer.particulas.emitir("sedimento", self.pos)
+
+    def _krill(self, dt):
+        """Bancos de la sala: se crean al entrar por primera vez y se recuerdan."""
+        piso, i = self.partida.ubicar(self.sala)
+        clave = (self.partida.seed, piso.numero, i)
+        if clave not in self.bancos:
+            tipo = piso.salas[i].tipo
+            rng = random.Random(f"{clave}-krill")
+            cuantos = 1 if tipo == "inicio" else 0 if tipo == "jefe" else rng.choice((0, 1, 1, 2))
+            self.bancos[clave] = [Banco(p, rng.randint(6, 14), rng)
+                                  for p in sitios(self.combate.malla, self.pos, cuantos, rng)]
+        for b in self.bancos[clave]:
+            n = b.actualizar(dt, self.world.level, self.pos, self.combate.balas)
+            if n:
+                self.mochila.krill += n
+                self.audio.play("clic")
+        self.renderer.particulas.bancos = [b.datos() for b in self.bancos[clave]]
+
+    bancos = {}
 
     def _objetivos(self):
         piso, _ = self.partida.ubicar(self.sala)

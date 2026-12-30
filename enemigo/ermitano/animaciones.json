@@ -5,7 +5,7 @@
  "cabezazo":{"bucle":false,"pistas":{"escafandra":{"dy":[0,-0.1,-0.14,0.3],"giro":[0,-12,-18,20]},"pinza_*":{"dz":[0,0.1,0.1,0]}}},
  "rodar":{"bucle":false,"pistas":{"barril":{"dy":[0,-0.1],"giro":[0,-30,20,-40]},"pinza_*":{"dy":[0,-0.15]},"ojo_*":{"dz":[0,-0.08]}}},
  "rueda":{"dur":0.35,"bucle":true,"pistas":{"barril":{"giro":[0,90,180,270,360],"dz":[0,0.05,0,0.05,0]}}},
- "encierro":{"dur":0.2,"bucle":false,"pistas":{"caracola":{"dy":[0,0.1],"dz":[0,-0.1]},"barril":{"dy":[0,0.1],"dz":[0,-0.1]},"escafandra":{"dy":[0,0.1],"dz":[0,-0.1]}}},
+ "trile":{"dur":0.2,"bucle":false,"pistas":{"caracola":{"dy":[0,0.1],"dz":[0,-0.1]},"barril":{"dy":[0,0.1],"dz":[0,-0.1]},"escafandra":{"dy":[0,0.1],"dz":[0,-0.1]}}},
  "desnudo":{"dur":0.22,"bucle":true,"pistas":{"pata_*":{"giro":[0,35,0,-25,0]},"pinza_*":{"dz":[0.15,0.22,0.15]},"ojo_*":{"giro":[-20,20,-20]},"abdomen":{"dz":[0,0.04,0]}}},
  "busca":{"dur":1.0,"bucle":false,"pistas":{"*":{"dz":[0,-0.04,-0.1,-0.14]},"abdomen":{"giro":[0,25,-25,25,-25]}}},
  "dolor":{"dur":0.2,"bucle":false,"pistas":{"*":{"dy":[-0.08,0]},"ojo_*":{"dz":[-0.08,0]}}},

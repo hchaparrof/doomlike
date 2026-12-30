@@ -6,6 +6,7 @@ import numpy as np
 import pygame
 import wgpu
 from paredes import wall_data
+from particulas import Particulas
 from sprites import SIZE, atlas as sprite_atlas, sprite_data
 from textures import NAMES, TEX, texture
 from world import HALF
@@ -45,15 +46,17 @@ class Renderer:
             fragment={"module": module, "entry_point": "fragment",
                       "targets": [{"format": self.fmt}]})
         self.trace_group = self.group(self.trace, {0: self.uniforms, 1: self.walls, 2: self.hits})
+        self.particulas = Particulas(self.device, self.fmt, self.hits, self.walls,
+                                     self.overlay)
 
     def reload(self, level):
         """Recompila en caliente; si algo falla, sigue con los shaders anteriores."""
-        previous = self.trace, self.paint, self.trace_group, self.cache
+        previous = self.trace, self.paint, self.trace_group, self.cache, self.particulas
         try:
             self.compile()
             self.cache = {id(level): self.build(level)}   # valida los recursos ya
         except Exception as error:
-            self.trace, self.paint, self.trace_group, self.cache = previous
+            self.trace, self.paint, self.trace_group, self.cache, self.particulas = previous
             print(f"Error en los shaders, se conservan los anteriores:\n{error}")
             return False
         print("Shaders recargados")
@@ -182,4 +185,6 @@ class Renderer:
         render.set_bind_group(0, self.cache[id(level)])
         render.draw(3)
         render.end()
+        self.particulas.encode(encoder, target.create_view(), size, level, pos, angle,
+                               time, self.half_tan)
         queue.submit([encoder.finish()])
