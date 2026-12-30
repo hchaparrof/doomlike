@@ -16,7 +16,7 @@ def cruz(u, v):
     return u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0]
 
 
-def toque_pared(level, p, q):
+def toque_pared(level, p, q, macizo=False):
     """Fracción t (0..1) del primer cruce del segmento pq con una pared, o None."""
     r, s, w = q - p, level.b - level.a, level.a - p
     den = cruz(r, s)
@@ -25,6 +25,8 @@ def toque_pared(level, p, q):
     t, k = cruz(w, s) / den, cruz(w, r) / den
     m = ok & (t >= 0) & (t <= 1) & (k >= 0) & (k <= 1)
     m &= np.array([n != "vacio" for n in getattr(level, "material", [None] * len(level.a))])
+    if not macizo and getattr(level, "alto", None):     # vista y balas pasan sobre lo bajo
+        m &= np.array(level.alto) >= 0.5
     return float(t[m].min()) if m.any() else None
 
 
@@ -225,7 +227,7 @@ class Enemigo:
 
     def _embestir(self, dt, level, jugador, golpear):
         paso = self.rumbo * self.t.embiste * self.rapidez * dt
-        if toque_pared(level, self.pos, self.pos + paso + self.rumbo * 0.4) is not None:
+        if toque_pared(level, self.pos, self.pos + paso + self.rumbo * 0.4, True) is not None:
             self.estado, self.reloj = "dolor", 1.5      # chocó: aturdido, a castigar
             return
         self.pos = collide(level, self.pos + paso)

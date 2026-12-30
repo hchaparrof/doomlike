@@ -81,6 +81,11 @@ class Partida:
             for e in arbol.getroot().iter(f"{{{NS}}}polyline"):
                 if azar.random() < 0.4:               # solo piezas interiores
                     e.set("data-material", "coral")
+                elif azar.random() < 0.7:             # coral macizo
+                    tipo, alto = azar.choice((("estrella", 0.35), ("porites", 0.45),
+                                              ("cerebro", 0.65), ("organo", 1.0)))
+                    e.set("data-material", f"coral_{tipo}{azar.choice(('', '_b'))}")
+                    e.set("data-height", str(alto))
             arboles[sala.id] = arbol.getroot()
             if id_ == 1:
                 for e in arbol.getroot().iter():

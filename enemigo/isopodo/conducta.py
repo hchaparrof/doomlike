@@ -49,7 +49,7 @@ class Conducta(Marioneta):
             self.reloj -= dt
             self._girar(delta, 0.9 * dt)                # curva un poco hacia ti
             paso = self.rumbo * 4.5 * self.rapidez * dt
-            if toque_pared(level, self.pos, self.pos + paso + self.rumbo * 0.4) is not None:
+            if toque_pared(level, self.pos, self.pos + paso + self.rumbo * 0.4, True) is not None:
                 self.estado, self.reloj = "dolor", 1.6  # se estrella y se desenrolla
                 return
             self.pos = move(level, self.pos, paso)

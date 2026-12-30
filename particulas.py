@@ -7,7 +7,8 @@ from pathlib import Path
 import numpy as np
 import wgpu
 
-TOTAL = 8192
+TOTAL = 10496               # múltiplo de 64
+SITUADAS = 4992             # ambiente + krill + luz + cascadas (igual que en el .wgsl)
 AMBIENTE = 1536             # nieve marina y plancton (igual que en el .wgsl)
 MAX_EMISORES = 64
 POR_BANCO = 384             # igual que en el .wgsl
@@ -23,7 +24,7 @@ class Particulas:
     def __init__(self, device, fmt, hits, walls, overlay):
         self.device = device
         U = wgpu.BufferUsage
-        self.uniforms = device.create_buffer(size=144, usage=U.UNIFORM | U.COPY_DST)
+        self.uniforms = device.create_buffer(size=288, usage=U.UNIFORM | U.COPY_DST)
         self.buffer = device.create_buffer(size=TOTAL * 48, usage=U.STORAGE | U.COPY_DST)
         self.emisores = device.create_buffer(size=MAX_EMISORES * EMISOR.itemsize,
                                              usage=U.STORAGE | U.COPY_DST)
@@ -46,9 +47,16 @@ class Particulas:
         self.g_calculo = grupo(self.calculo, {0: self.uniforms, 1: self.buffer, 2: self.emisores})
         self.g_pintura = grupo(self.pintura, {0: self.uniforms, 3: self.buffer, 4: hits,
                                               5: walls, 6: overlay.create_view()})
+        self.cortina = device.create_render_pipeline(
+            layout="auto", vertex={"module": module, "entry_point": "vs_cortina"},
+            fragment={"module": module, "entry_point": "fs_cortina",
+                      "targets": [{"format": fmt, "blend": {"color": mezcla, "alpha": mezcla}}]})
+        self.g_cortina = grupo(self.cortina, {0: self.uniforms, 4: hits, 5: walls,
+                                              6: overlay.create_view()})
         self.nivel, self.antes, self.cuadro = None, None, 0
         self.cola, self.cursor, self.resto = [], 0, {}
         self.bancos = []        # (x, y, altura, fracción, vx, vy, susto)
+        self.agua = 0.25        # superficie (0 suelo, 1 techo): igual que en effects.wgsl
 
     def emitir(self, tipo, pos, z=None, cantidad=None, direccion=(0, 0, 0)):
         if len(self.cola) < MAX_EMISORES:
@@ -71,6 +79,22 @@ class Particulas:
             if s["name"] == "lampara" and np.linalg.norm(s["pos"] - viewer) < 12:
                 self._continuo(("brasa", i), "brasa", s["pos"], 7, dt)
 
+    @staticmethod
+    def _sitios(level, viewer):
+        """Los 4 huecos de cielo y las 4 cascadas más cercanos, como (x0, y0, x1, y1)."""
+        huecos = []
+        if any(z[2] != "cielo" for z in level.zones):     # a cielo abierto no hay rayos
+            huecos = [np.concatenate([np.min(z[0], axis=0), np.max(z[0], axis=0)])
+                      for z in level.zones if z[2] == "cielo"]
+        cortinas = [np.concatenate(c) for c in getattr(level, "cascadas", [])]
+        datos, cuantas = np.zeros((2, 4, 4), np.float32), [0, 0, 0, 0]
+        for k, lista in enumerate((huecos, cortinas)):
+            lista.sort(key=lambda r: np.linalg.norm((r[:2] + r[2:]) / 2 - viewer))
+            cuantas[k] = len(lista[:4])
+            if lista:
+                datos[k, :cuantas[k]] = lista[:4]
+        return datos, np.array(cuantas, np.float32)
+
     def encode(self, encoder, vista, size, level, pos, angle, time, half_tan):
         queue = self.device.queue
         if level is not self.nivel:             # sala nueva: se borra todo
@@ -84,17 +108,19 @@ class Particulas:
         self._fuentes(level, pos, dt)
 
         datos = np.zeros(MAX_EMISORES, EMISOR)
-        libres = TOTAL - AMBIENTE - MAX_BANCOS * POR_BANCO
+        libres = TOTAL - SITUADAS
         for i, (tipo, p, direccion, n) in enumerate(self.cola):
             datos[i] = (p, TIPOS[tipo], direccion, self.cursor, n, 0)
             self.cursor = (self.cursor + n) % libres
         queue.write_buffer(self.emisores, 0, datos)
-        cabecera = np.array([*size, *pos, angle, half_tan, time, dt, 0, 0, 0, 0], np.float32)
+        cabecera = np.array([*size, *pos, angle, half_tan, time, dt, 0, 0, self.agua, 0], np.float32)
         cabecera.view(np.uint32)[[8, 9]] = len(self.cola), self.cuadro
         bancos = np.zeros((2, MAX_BANCOS, 4), np.float32)
         for i, b in enumerate(self.bancos[:MAX_BANCOS]):
             bancos[0, i], bancos[1, i, :3] = b[:4], b[4:]
-        queue.write_buffer(self.uniforms, 0, np.concatenate([cabecera, bancos.ravel()]))
+        sitios, cuantas = self._sitios(level, pos)
+        queue.write_buffer(self.uniforms, 0, np.concatenate(
+            [cabecera, bancos.ravel(), sitios.ravel(), cuantas]))
         self.cola.clear()
 
         paso = encoder.begin_compute_pass()
@@ -104,6 +130,10 @@ class Particulas:
         paso.end()
         paso = encoder.begin_render_pass(color_attachments=[{
             "view": vista, "load_op": "load", "store_op": "store"}])
+        if cuantas[1]:
+            paso.set_pipeline(self.cortina)
+            paso.set_bind_group(0, self.g_cortina)
+            paso.draw(3, int(cuantas[1]))
         paso.set_pipeline(self.pintura)
         paso.set_bind_group(0, self.g_pintura)
         paso.draw(6, TOTAL)

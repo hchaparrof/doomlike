@@ -85,7 +85,7 @@ class Conducta(Marioneta):
         elif self.estado == "rueda":
             self.reloj -= dt
             paso = self.rumbo * 6 * self.rapidez * dt
-            if toque_pared(level, self.pos, self.pos + paso + self.rumbo * 0.4) is not None:
+            if toque_pared(level, self.pos, self.pos + paso + self.rumbo * 0.4, True) is not None:
                 self._ir("dolor", 1.4)                      # se estrella: a castigar
                 return
             self.pos = move(level, self.pos, paso)

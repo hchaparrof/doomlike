@@ -35,6 +35,9 @@ Estado: diciembre de 2026.
 | `armas.py` | Armas, jugador, proyectiles, `Combate`. Lógica pura |
 | `odio.py`, `inventario.py` | Odio por sala; bloques, mochila, krill. Lógica pura |
 | `enemigos.py`, `bestiario.py`, `marioneta.py`, `enemigo/` | Ver `DISENO_enemigos.md` |
+| `particulas.py`, `particulas.wgsl` | Partículas en GPU |
+| `decorado.py` | Huecos de sol y cascadas en las salas |
+| `krill.py` | Bancos de krill: movimiento y choque en CPU |
 | `hud.py` | HUD 480×300 con pase wgpu propio |
 | `gpu.py` | Renderizador |
 | `shaders.wgsl` | Rayos (compute), escena, cielo, abismo, coral |
@@ -61,12 +64,19 @@ Estado: diciembre de 2026.
 | Puerta | `class="door"` | Se encoge hacia su primer punto |
 | Zona | `class="zone" data-floor data-ceiling` | Texturas; la última dibujada gana |
 | Portal | `circle class="portal" cx cy r data-target data-x data-y data-angle` | Carga otro mapa |
+| Cascada | `line`, `polyline`... con `class="cascada"` | Cortina de agua; se atraviesa (paso, balas, vista) |
 | Sprite | `circle class="sprite" data-sprite data-height data-width data-z data-glow` | Lámina que mira a la cámara |
 | Ancla | `circle class="ancla" data-lado="N/S/O/E"` | Sitio de puerta de una sala |
 | Aparición | `circle class="spawn" data-kind="enemigo/objeto"` | La usa `partida.py`; el motor la ignora |
 | Material | `data-material` (se hereda) | Ver abajo |
 
+Paredes con altura: `data-height` de 0 a 1 (se hereda; por defecto 1). Por debajo de 0.5 la
+vista y las balas pasan por encima (`toque_pared`); siguen bloqueando el paso. Los choques de
+embestidas y rodadas usan `toque_pared(..., True)`.
+
 Materiales especiales:
+- `coral_cerebro`, `coral_estrella`, `coral_porites`, `coral_organo` (y `_b`): coral macizo
+  procedural con paralaje (`corales.wgsl`). `partida.py` los reparte entre las piezas interiores.
 - `coral`: pared calada. Se ve a través, pero es sólida para paso, balas y vista.
 - `vacio`: muro invisible. Bloquea el paso; no se dibuja ni tapa la vista o las balas.
 - Otro nombre: se usa como textura (si no existe el PNG, sale la de piedra).
@@ -94,29 +104,48 @@ Detalles:
 ## 3. Motor
 - Medio grosor de pared 0.1 m; el jugador queda a 0.35 m o más del eje.
 - Máximo 8192 caras = 2048 segmentos (`MAX_WALLS`).
-- Altura: 0 piso, 1 techo, cámara en 0.5. Todas las paredes miden lo mismo.
+- Altura: 0 piso, 1 techo, cámara en 0.5. Las paredes pueden ser más bajas que el techo.
 - Colisiones en CPU; rayos en GPU. Solo caras delanteras.
 - Cada columna guarda los 4 impactos más cercanos (`CAPAS`), para ver a través del coral.
   El patrón de huecos es `hueco`. Los sprites usan la profundidad de la pared opaca.
 - Sprite: 8 floats (posición, tamaño, código, `glow`, `z`, `giro`). El código empaqueta capa
   del atlas (8 bits), material (2), efecto (8) y valor del efecto (6).
 - Sprite con `glow` > 1.5: su silueta se ve a través de las paredes (tecla `F`, 4 s).
-- `info` por pared: x = textura, y = es puerta, z = 1 coral, 2 vacío.
+- `info` por pared: x = textura, y = es puerta, z = 1 coral, 2 vacío, w = altura. x ≤ -2 es coral macizo.
 - Bits de `effects`: 1 resplandor de portal, 2 antorcha.
-- `lava` y `agua` (altura fija 0.25) están **siempre activas** en `apply_effects`.
+- `lava` y `agua` están **siempre activas** en `apply_effects`; la altura del agua es variable.
   El abismo no pasa por `apply_effects`.
 
 ### Partículas (`particulas.py`, `particulas.wgsl`)
-- 8192 en GPU: 1536 de ambiente (nieve marina, plancton) y el resto en anillo.
-- `renderer.particulas.emitir(tipo, pos)`; aspecto de cada tipo en `estilo()` del `.wgsl`.
-- Portales y sprites `lampara` emiten solos. Al cambiar de sala se borran.
-- Las tapan las paredes (con los `hits`) y el minimapa; los sprites no.
+- 10496 en GPU: 1536 de ambiente, 1152 de krill, 768 de luz, 1536 de cascada y 5504 en anillo.
+- `renderer.particulas.emitir(tipo, pos, z, cantidad, direccion)`; aspecto en `estilo()`.
+- Tipos emitibles: burbuja, tinta, sedimento, chispa, brasa, portal, estela, sangre.
+- Automáticos: nieve marina y plancton, portales abiertos, brasas de `lampara`.
+- Desde `juego.py`: sangre al morir un crustáceo, chispas en impactos, estela en proyectiles,
+  sedimento al pisar. `tinta` se reserva para criaturas con tinta.
+- Las tapan las paredes y el minimapa; los sprites no. No chocan con paredes. Al cambiar de sala se borran.
+
+### Rayos de sol y cascadas
+- Hueco: zona con `data-ceiling="cielo"` en una sala con otro techo. Las motas usan la elipse
+  inscrita en su caja. `SOL` debe coincidir en `effects.wgsl` y `particulas.wgsl`.
+- Cascada: cortina (`fs_cortina`), gotas y salpicaduras. Se dibujan hasta 4 huecos y 4 cascadas
+  (las más cercanas). La cortina la tapan las paredes, no los sprites (tiñe también lo que está delante).
+- `decorado.py` las pone al entrar por primera vez: hueco 40 %, cascada 35 %. El piso 1, a cielo
+  abierto, no tiene huecos. Mapa de prueba: `python main.py maps/prueba_agua.svg`.
+
+### Agua
+- Una sola altura: `renderer.agua` (0 piso, 1 techo, por defecto 0.25). La usan `agua()` en
+  `effects.wgsl` y las partículas. Por encima de 0.5 la cámara queda sumergida.
+- Todo menos chispa, brasa y portal es acuático (`acuatico()`): solo se ve bajo la superficie.
+  Burbujas y estelas mueren al salir; lo demás se queda debajo.
+- El cielo y el abismo no se tiñen. La altura no afecta todavía a movimiento ni enemigos.
 
 ### Bancos de krill (`krill.py`)
 - 0 a 2 por sala (1 en la de inicio, ninguno en la del jefe), de 6 a 14 krill cada uno.
-- Huyen, se cansan y chocan en CPU; la nube (384 partículas por banco) va en GPU.
-- Estar dentro suma krill a la mochila (y por tanto olor).
-- Los crustáceos sueltan sangre al morir; `tinta` queda para criaturas con tinta.
+- En CPU: pasean, chocan con paredes, huyen a la vista (menos de 2 m), se asustan con
+  proyectiles y se cansan. En GPU: la nube sigue al banco y se aparta del jugador.
+- A menos de 0.65 m se recogen 6 por segundo. Suman a la mochila y por tanto al olor.
+- Se recuerdan por semilla, piso y sala.
 
 ## 4. Pisos y salas
 - `RECETAS` (`partida.py`): salas por piso y a qué pisos se baja: 7, 9, 10, 12, 14.
@@ -216,6 +245,12 @@ Controles: `WASD`/flechas, `E` puerta y recoger, `Espacio` atacar, `Q` o `3`–`
 - La lógica de `red.py` y `armas.py` no depende de pygame ni de la GPU. `enemigos.py` tampoco;
   `marioneta.py` usa pygame para las imágenes y `armas.py` no debe importarlo.
 
+- `acuatico()` y los índices de `estilo()` van juntos: revisar ambos al añadir un tipo.
+- `AMBIENTE` y `POR_BANCO` deben coincidir en `particulas.py` y `particulas.wgsl`.
+- `calado()` de las partículas copia a `hueco()` de `shaders.wgsl`.
+
+- Hay 4 capas por columna: máximo 4 paredes en línea, también las bajas.
+
 ## 8. Diseño del juego
 ### Decidido
 - Roguelike de desesperación; no compite como shooter de acción.
@@ -236,8 +271,7 @@ Controles: `WASD`/flechas, `E` puerta y recoger, `Espacio` atacar, `Q` o `3`–`
 ### Deseado, sin implementar
 - Faro o montaña en el cielo de los pisos 1 y 2 para orientar. Del 3 en adelante, no.
 - Puntos débiles horizontales en enemigos.
-- Columnas de distintas alturas. Marea y agua como mecánica.
-- Partículas en GPU (nieve marina, burbujas, tinta, sedimento, plancton).
+- Columnas de distintas alturas (hecho: `data-height`). Marea y agua como mecánica (la altura ya es variable).
 - Transición entre salas.
 
 ### Propuesto, sin decidir
@@ -262,6 +296,8 @@ Controles: `WASD`/flechas, `E` puerta y recoger, `Espacio` atacar, `Q` o `3`–`
 - Probar el conjunto en hardware real: abismo, coral, pathfinding y enemigos articulados.
 - Arte y sonidos provisionales. Tesoro y santuario sin contenido.
 - El resplandor solo usa el primer portal del nivel.
-- `lava` afecta a todos los pisos; `agua` no se puede variar desde Python.
+- `lava` afecta a todos los pisos.
+- El krill se puede recoger aunque no haya agua que lo muestre.
+- Medir el rendimiento de las partículas en hardware real.
 - El sonido trata los muros `vacio` como paredes; el minimapa de sala los dibuja.
 - Escaleras de rutas distintas se ven iguales.

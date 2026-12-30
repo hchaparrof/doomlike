@@ -12,6 +12,7 @@ import sprites
 import voces
 from marioneta import crear
 from krill import Banco
+from decorado import adornar
 from hud import H as H_HUD, W as W_HUD, Hud, PaseHud
 from odio import TOPE, Odio
 from inventario import MAX_BLOQUES, PISTAS, Mochila, crear_botin
@@ -111,6 +112,8 @@ class Juego(main.Game):
         rng = random.Random(f"{self.partida.seed}-{self.odio.numero}-{i}-sitios")
         bloques, krill = self.botin[0].get(i, []), self.botin[1].get(i)
         puntos = sitios(self.combate.malla, self.pos, len(bloques) + bool(krill), rng)
+        azar = random.Random(f"{self.partida.seed}-{self.odio.numero}-{i}-decorado")
+        adornar(level, sitios(self.combate.malla, self.pos, 2, azar), self.pos, azar)
         self.suelo[self.sala] = dict(
             ranuras=ranuras, bloques=[[b, p] for b, p in zip(bloques, puntos)],
             krill=[krill, puntos[-1]] if krill and len(puntos) > len(bloques) else None)

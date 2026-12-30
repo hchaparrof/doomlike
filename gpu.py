@@ -16,14 +16,18 @@ SOFT = 3             # celdas por metro del mapa de color (menos = más difumina
 MAX_WIDTH = 8192
 MAX_WALLS = 8192     # caras (4 por cada línea del SVG)
 OVERLAY = 230
+# data-material="coral_cerebro" (o "coral_cerebro_b" para el segundo color)
+CORALES = {f"coral_{n}{s}": i + 4 * t for t, s in enumerate(("", "_b"))
+           for i, n in enumerate(("cerebro", "estrella", "porites", "organo"))}
 
 
 class Renderer:
     def __init__(self, device, fmt, fov):
         self.device, self.half_tan = device, math.tan(fov / 2)
+        self.agua = 0.25        # 0 piso, 1 techo
         self.fmt = fmt
         U = wgpu.BufferUsage
-        self.uniforms = device.create_buffer(size=48, usage=U.UNIFORM | U.COPY_DST)
+        self.uniforms = device.create_buffer(size=64, usage=U.UNIFORM | U.COPY_DST)
         self.walls = device.create_buffer(size=MAX_WALLS * 48, usage=U.STORAGE | U.COPY_DST)
         self.hits = device.create_buffer(size=MAX_WIDTH * 8 * 4, usage=U.STORAGE)
         self.soft = device.create_sampler(mag_filter="linear", min_filter="linear")
@@ -36,7 +40,7 @@ class Renderer:
         """Lee los .wgsl y crea los pipelines."""
         folder = Path(__file__).parent
         code = "".join((folder / name).read_text(encoding="utf-8")
-                       for name in ("shaders.wgsl", "materials.wgsl", "effects.wgsl", "sprites.wgsl"))
+                       for name in ("shaders.wgsl", "materials.wgsl", "effects.wgsl", "sprites.wgsl", "corales.wgsl"))
         module = self.device.create_shader_module(code=code)
         self.trace = self.device.create_compute_pipeline(
             layout="auto", compute={"module": module, "entry_point": "trace"})
@@ -86,7 +90,7 @@ class Renderer:
     def names(self, level):
         """Texturas del nivel: las fijas más las que pidan zonas y paredes."""
         used = {n for z in level.zones for n in z[1:]} | set(filter(None, level.material))
-        return NAMES + sorted(used - set(NAMES))
+        return NAMES + sorted(used - set(NAMES) - set(CORALES))
 
     def build(self, level):
         """Texturas de un nivel (se crean una sola vez)."""
@@ -154,8 +158,8 @@ class Renderer:
         walls =wall_data(level)
         # walls = self.wall_data(level)
         names, doors = self.names(level), set(level.doors)
-        info = np.array([[names.index(m) if m else -1, i in doors, {"coral": 1, "vacio": 2}.get(m, 0), 0]
-                         for i, m in enumerate(level.material)], np.float32)
+        info = np.array([[-2 - CORALES[m] if m in CORALES else names.index(m) if m else -1, i in doors, {"coral": 1, "vacio": 2}.get(m, 0), h]
+                         for i, (m, h) in enumerate(zip(level.material, level.alto))], np.float32)
         walls = np.hstack([walls, np.repeat(info, 4, axis=0)]).astype(np.float32)
         if len(walls) > MAX_WALLS:
             raise ValueError("Demasiadas paredes: sube MAX_WALLS")
@@ -163,7 +167,7 @@ class Renderer:
         queue.write_buffer(self.walls, 0, walls)
         portal = level.portals[0]["pos"] if level.portals else (-1000, -1000)
         header = np.array([*size, *pos, angle, self.half_tan, 0, GRID,
-                           *portal, time, 0], np.float32)
+                           *portal, time, 0, self.agua, 0, 0, 0], np.float32)
         header.view(np.uint32)[[6, 11]] = len(walls), effects
         queue.write_buffer(self.uniforms, 0, header)
         pixels = (np.frombuffer(pygame.image.tobytes(minimap, "RGBA"), np.uint8)
@@ -185,6 +189,7 @@ class Renderer:
         render.set_bind_group(0, self.cache[id(level)])
         render.draw(3)
         render.end()
+        self.particulas.agua = self.agua
         self.particulas.encode(encoder, target.create_view(), size, level, pos, angle,
                                time, self.half_tan)
         queue.submit([encoder.finish()])
