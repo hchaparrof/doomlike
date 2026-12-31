@@ -164,12 +164,13 @@ fn draw_sprites(pixel: vec2f, behind: vec3f) -> vec3f {
     var color = behind;
     for (var i = 0u; i < arrayLength(&sprite_list); i++) {
         let s = sprite_list[i];
+        if (s.layer < 0.0) { break; }
         let rel = s.pos - u.pos;
         let depth = dot(rel, forward);
         let marcado = s.glow > 1.5;
         let tapado = depth >= wall_depth;
         if (depth < 0.1 || (tapado && !marcado) || s.size.y <= 0.0) { continue; }
-        let z = 0.5 - y * depth / focal;
+        let z = u.ojo - y * depth / focal;
         let d = vec2f(depth * x * u.half_tan - dot(rel, right), z - s.z - s.size.y * 0.5);
         let c = cos(s.giro);
         let sn = sin(s.giro);

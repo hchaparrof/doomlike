@@ -1,0 +1,9 @@
+{
+  "celda": 12,
+  "inicio": "plaza",
+  "mapa": [
+    "cueva    arrecife  naufragio     .",
+    "jardin   plaza     arrecife@90   cueva@180",
+    ".        naufragio@90  jardin    ."
+  ]
+}

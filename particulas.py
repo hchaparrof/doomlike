@@ -28,7 +28,8 @@ class Particulas:
         self.buffer = device.create_buffer(size=TOTAL * 48, usage=U.STORAGE | U.COPY_DST)
         self.emisores = device.create_buffer(size=MAX_EMISORES * EMISOR.itemsize,
                                              usage=U.STORAGE | U.COPY_DST)
-        code = (Path(__file__).parent / "particulas.wgsl").read_text(encoding="utf-8")
+        code = "".join((Path(__file__).parent / n).read_text(encoding="utf-8")
+                       for n in ("particulas.wgsl", "calados.wgsl"))
         module = device.create_shader_module(code=code)
         self.calculo = device.create_compute_pipeline(
             layout="auto", compute={"module": module, "entry_point": "simular"})
@@ -56,6 +57,7 @@ class Particulas:
         self.nivel, self.antes, self.cuadro = None, None, 0
         self.cola, self.cursor, self.resto = [], 0, {}
         self.bancos = []        # (x, y, altura, fracción, vx, vy, susto)
+        self.ojo = 0.5
         self.agua = 0.25        # superficie (0 suelo, 1 techo): igual que en effects.wgsl
 
     def emitir(self, tipo, pos, z=None, cantidad=None, direccion=(0, 0, 0)):
@@ -76,6 +78,8 @@ class Particulas:
             if p["radius"] > 0 and np.linalg.norm(p["pos"] - viewer) < 12:
                 self._continuo(("portal", i), "portal", p["pos"], 40, dt)
         for i, s in enumerate(level.sprites):
+            if s["name"] == "obj_esponja_tubo" and np.linalg.norm(s["pos"] - viewer) < 8:
+                self._continuo(("esponja", i), "burbuja", s["pos"], 0.5, dt)
             if s["name"] == "lampara" and np.linalg.norm(s["pos"] - viewer) < 12:
                 self._continuo(("brasa", i), "brasa", s["pos"], 7, dt)
 
@@ -113,7 +117,7 @@ class Particulas:
             datos[i] = (p, TIPOS[tipo], direccion, self.cursor, n, 0)
             self.cursor = (self.cursor + n) % libres
         queue.write_buffer(self.emisores, 0, datos)
-        cabecera = np.array([*size, *pos, angle, half_tan, time, dt, 0, 0, self.agua, 0], np.float32)
+        cabecera = np.array([*size, *pos, angle, half_tan, time, dt, 0, 0, self.agua, self.ojo], np.float32)
         cabecera.view(np.uint32)[[8, 9]] = len(self.cola), self.cuadro
         bancos = np.zeros((2, MAX_BANCOS, 4), np.float32)
         for i, b in enumerate(self.bancos[:MAX_BANCOS]):

@@ -3,6 +3,7 @@ import math
 
 import numpy as np
 
+import mundo
 from svg_map import load_level
 
 HALF = 0.1                    # medio grosor de pared (metros)
@@ -57,7 +58,7 @@ class World:
     def load(self, path):
         self.path = path
         if path not in self.cache:
-            level = load_level(path)
+            level = mundo.cargar(path) if path.suffix == ".json" else load_level(path)
             doors = [dict(i=i, end=level.b[i].copy(), open=0.0, opening=False)
                      for i in level.doors]
             self.cache[path] = level, doors

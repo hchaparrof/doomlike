@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" data-scale="64" width="768" height="768">
+  <rect class="zone" data-floor="piedra" data-ceiling="piedra" x="0" y="0" width="768" height="768"/>
+  <rect class="zone" data-floor="piedra" data-ceiling="cielo" x="320" y="300" width="130" height="130"/>
+  <path d="M 130 260 Q 160 120 300 140" fill="none" stroke="#6a6458"/>
+  <path d="M 640 500 Q 620 650 470 630" fill="none" stroke="#6a6458"/>
+  <line class="cascada" x1="520" y1="180" x2="620" y2="300"/>
+  <circle class="objeto" data-objeto="esponja_gigante" cx="170" cy="580" r="8"/>
+</svg>

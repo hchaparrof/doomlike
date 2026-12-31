@@ -30,13 +30,13 @@ fn lava(color: vec3f, p: vec3f) -> vec3f {
 // La altura llega desde Python (renderer.agua): 0 piso, 1 techo; la cámara está en 0.5
 fn agua(color: vec3f, p: vec3f, dist: f32) -> vec3f {
     let nivel = u.agua;
-    let ojo_dentro = nivel > 0.5;
+    let ojo_dentro = nivel > u.ojo;
     let punto_dentro = p.z < nivel;
     if (!ojo_dentro && !punto_dentro) { return color; }
     var hondo = dist;           // tramo del rayo que va bajo el agua
     var sup = p.xy;
     if (ojo_dentro != punto_dentro) {
-        let t = clamp((0.5 - nivel) / (0.5 - p.z), 0.0, 1.0);   // dónde cruza la superficie
+        let t = clamp((u.ojo - nivel) / (u.ojo - p.z), 0.0, 1.0);   // dónde cruza la superficie
         sup = mix(u.pos, p.xy, t);
         hondo = dist * select(t, 1.0 - t, punto_dentro);
     }

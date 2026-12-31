@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" data-scale="64" width="768" height="768">
+  <line x1="140" y1="200" x2="300" y2="260" data-material="coral_estrella" data-height="0.35"/>
+  <line x1="470" y1="150" x2="620" y2="300" data-material="coral_organo"/>
+  <line x1="130" y1="520" x2="290" y2="600" data-material="calado_fuego" data-height="0.8"/>
+  <line x1="470" y1="540" x2="640" y2="500" data-material="calado_abanico"/>
+  <line x1="330" y1="370" x2="440" y2="400" data-material="calado_anemona" data-height="0.45"/>
+  <circle class="objeto" data-objeto="esponjas" cx="600" cy="620" r="8"/>
+</svg>

@@ -9,6 +9,7 @@ import pygame
 import wgpu
 from rendercanvas.glfw import RenderCanvas, loop
 
+import enemigos
 from audio import Audio
 from gpu import OVERLAY, Renderer
 from world import World, floor_at, move
@@ -44,6 +45,7 @@ class Game:
         self.world = World(path)
         self.pos, self.angle = self.world.level.start.copy(), self.world.level.angle
         self.keys, self.minimap = set(), True
+        self.ojo = 0.5
         self.effects, self.start = 0, time.perf_counter()
         self.overlay = pygame.Surface((OVERLAY, OVERLAY), pygame.SRCALPHA)
         self.last = self.since = time.perf_counter()
@@ -88,9 +90,12 @@ class Game:
         right = np.array([-forward[1], forward[0]])
         step = (forward * (down("w", "arrowup") - down("s", "arrowdown"))
                 + right * (down("d") - down("a")))
+        meta = 0.3 if down("control", "v") else 0.5          # agacharse
+        self.ojo += min(max(meta - self.ojo, -1.5 * dt), 1.5 * dt)
+        self.renderer.ojo = enemigos.ALTURA_OJO = self.ojo
         if step.any():
             old = self.pos
-            self.pos = move(self.world.level, self.pos, step / np.linalg.norm(step) * 3 * dt)
+            self.pos = move(self.world.level, self.pos, step / np.linalg.norm(step) * (3 if self.ojo > 0.4 else 1.6) * dt)
             self.footsteps(np.linalg.norm(self.pos - old))
         self.world.update(dt, self.pos)
         self.pos, self.angle = self.world.teleport(self.pos, self.angle)

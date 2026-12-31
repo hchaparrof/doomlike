@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+import objetos
+
 NUM = r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?"
 PASO = 0.35             # largo aproximado (metros) de cada tramo de una curva
 ARGS = dict(M=2, L=2, H=1, V=1, C=6, S=4, Q=4, T=2, A=7, Z=0)
@@ -242,6 +244,17 @@ def load_level(source):
                 target=el.get("data-target"),
                 dest=np.array([f("data-x"), f("data-y")]) / scale,
                 angle=math.radians(f("data-angle"))))
+            return
+        if kind == "objeto":              # piezas que se ven + contorno sólido invisible
+            piezas, borde, h = objetos.armar(
+                el.get("data-objeto", "balde"), world((float(el.get("cx", 0)), float(el.get("cy", 0)))),
+                math.radians(float(el.get("data-angle", 0))))
+            sprites.extend(piezas)
+            for a, b in zip(borde, borde[1:] + borde[:1]):
+                segments.append((a, b))
+                colors.append(color)
+                materials.append("solido")
+                alturas.append(h)
             return
         if kind == "cascada":             # se atraviesa: no entra en los segmentos
             for pts in shape_lines(tag, el, paso):

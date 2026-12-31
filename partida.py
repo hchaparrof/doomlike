@@ -80,12 +80,23 @@ class Partida:
             azar = random.Random(f"{self.seed}-coral-{id_}-{sala.id}")
             for e in arbol.getroot().iter(f"{{{NS}}}polyline"):
                 if azar.random() < 0.4:               # solo piezas interiores
-                    e.set("data-material", "coral")
+                    tipo, alto = azar.choice((("", 1.0), ("fuego", 0.8), ("tubos", 0.8), ("hojas", 0.7),
+                                              ("abanico", 1.0), ("anemona", 0.45), ("red", 1.0),
+                                              ("jarcia", 1.0)))
+                    e.set("data-material", f"calado_{tipo}" if tipo else "coral")
+                    e.set("data-height", str(alto))
                 elif azar.random() < 0.7:             # coral macizo
                     tipo, alto = azar.choice((("estrella", 0.35), ("porites", 0.45),
                                               ("cerebro", 0.65), ("organo", 1.0)))
                     e.set("data-material", f"coral_{tipo}{azar.choice(('', '_b'))}")
                     e.set("data-height", str(alto))
+            if sala.tipo not in ("llave", "jefe"):            # un objeto en el sitio marcado
+                for e in arbol.getroot().iter():
+                    if e.get("data-kind") == "objeto":
+                        e.set("class", "objeto")
+                        e.set("data-objeto", azar.choice(("esponjas", "esponja_gigante", "balde",
+                                                          "anfora", "ancla", "canon")))
+                        e.set("data-angle", str(azar.randrange(360)))
             arboles[sala.id] = arbol.getroot()
             if id_ == 1:
                 for e in arbol.getroot().iter():

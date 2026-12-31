@@ -65,18 +65,26 @@ Estado: diciembre de 2026.
 | Zona | `class="zone" data-floor data-ceiling` | Texturas; la última dibujada gana |
 | Portal | `circle class="portal" cx cy r data-target data-x data-y data-angle` | Carga otro mapa |
 | Cascada | `line`, `polyline`... con `class="cascada"` | Cortina de agua; se atraviesa (paso, balas, vista) |
+| Objeto | `circle class="objeto" data-objeto data-angle` | Piezas superpuestas y choque invisible |
 | Sprite | `circle class="sprite" data-sprite data-height data-width data-z data-glow` | Lámina que mira a la cámara |
 | Ancla | `circle class="ancla" data-lado="N/S/O/E"` | Sitio de puerta de una sala |
 | Aparición | `circle class="spawn" data-kind="enemigo/objeto"` | La usa `partida.py`; el motor la ignora |
 | Material | `data-material` (se hereda) | Ver abajo |
 
-Paredes con altura: `data-height` de 0 a 1 (se hereda; por defecto 1). Por debajo de 0.5 la
+Paredes con altura: `data-height` de 0 a 1 (se hereda; por defecto 1). Por debajo de la altura del ojo la
 vista y las balas pasan por encima (`toque_pared`); siguen bloqueando el paso. Los choques de
 embestidas y rodadas usan `toque_pared(..., True)`.
 
 Materiales especiales:
 - `coral_cerebro`, `coral_estrella`, `coral_porites`, `coral_organo` (y `_b`): coral macizo
   procedural con paralaje (`corales.wgsl`). `partida.py` los reparte entre las piezas interiores.
+- `calado_fuego`, `calado_tubos`, `calado_hojas`, `calado_abanico`, `calado_anemona`,
+  `calado_red`, `calado_jarcia`: paredes que dejan ver por detrás (`calados.wgsl`, lo usan la
+  escena y las partículas). El dibujo se ajusta a `data-height`; no tienen tapa. Como `coral`,
+  bloquean paso, balas y vista si llegan a la altura del ojo. Cuentan en las 4 capas.
+- Estilo de las caladas: cada forma tiene relieve y normal (luz húmeda de los sprites), grano de
+  textura y 2 o 3 planos superpuestos con paralaje (`cal_mirar` antes de `calado_color`).
+  Un asset nuevo sigue esto; nada de siluetas de color plano.
 - `coral`: pared calada. Se ve a través, pero es sólida para paso, balas y vista.
 - `vacio`: muro invisible. Bloquea el paso; no se dibuja ni tapa la vista o las balas.
 - Otro nombre: se usa como textura (si no existe el PNG, sale la de piedra).
@@ -104,7 +112,7 @@ Detalles:
 ## 3. Motor
 - Medio grosor de pared 0.1 m; el jugador queda a 0.35 m o más del eje.
 - Máximo 8192 caras = 2048 segmentos (`MAX_WALLS`).
-- Altura: 0 piso, 1 techo, cámara en 0.5. Las paredes pueden ser más bajas que el techo.
+- Altura: 0 piso, 1 techo, cámara en 0.5 (0.3 agachado, `renderer.ojo`). Las paredes pueden ser más bajas que el techo.
 - Colisiones en CPU; rayos en GPU. Solo caras delanteras.
 - Cada columna guarda los 4 impactos más cercanos (`CAPAS`), para ver a través del coral.
   El patrón de huecos es `hueco`. Los sprites usan la profundidad de la pared opaca.
@@ -135,7 +143,7 @@ Detalles:
 
 ### Agua
 - Una sola altura: `renderer.agua` (0 piso, 1 techo, por defecto 0.25). La usan `agua()` en
-  `effects.wgsl` y las partículas. Por encima de 0.5 la cámara queda sumergida.
+  `effects.wgsl` y las partículas. Por encima del ojo la cámara queda sumergida.
 - Todo menos chispa, brasa y portal es acuático (`acuatico()`): solo se ve bajo la superficie.
   Burbujas y estelas mueren al salir; lo demás se queda debajo.
 - El cielo y el abismo no se tiñen. La altura no afecta todavía a movimiento ni enemigos.
@@ -146,6 +154,19 @@ Detalles:
   proyectiles y se cansan. En GPU: la nube sigue al banco y se aparta del jugador.
 - A menos de 0.65 m se recogen 6 por segundo. Suman a la mochila y por tanto al olor.
 - Se recuerdan por semilla, piso y sala.
+
+### Mundo por piezas (`mundo.py`, `maps/mundo/`)
+- En prueba, como alternativa al mapa aleatorio. `mundo.json`: rejilla de piezas SVG de 12 m;
+  `.` vacío, `@90` gira. El muro exterior se añade solo donde no hay vecina.
+- Cada SVG se parsea una vez al arrancar y se une en un solo `Level`; no se carga nada al andar.
+- La GPU recibe paredes y sprites a menos de 28 m (`LEJOS`). Máximo unos 200 m de lado.
+- Se prueba con `main.py` (sin enemigos ni HUD): la malla de navegación no está hecha para mapas grandes.
+
+### Objetos puntuales (`objetos.py`, `crear_objetos.py`)
+- esponjas, esponja_gigante, balde, anfora, ancla, canon. Imagen 64×64 + `#n` (normales), material 1.
+- El choque es un octágono de material `solido` (invisible; bloquea paso, y balas y vista según altura).
+- `partida.py` pone uno por sala (no en llave ni jefe). Las esponjas de tubo sueltan burbujas.
+- El shader recorre todos los sprites: cuidar el número de piezas (el cañón usa 13).
 
 ## 4. Pisos y salas
 - `RECETAS` (`partida.py`): salas por piso y a qué pisos se baja: 7, 9, 10, 12, 14.
@@ -218,7 +239,7 @@ Detalles:
 - Sin efecto todavía: piezas (injertos) y ofrendas. Morir lo pierde todo.
 - Los sprites de suelo usan ranuras registradas al entrar por primera vez a la sala.
 
-Controles: `WASD`/flechas, `E` puerta y recoger, `Espacio` atacar, `Q` o `3`–`6` arma,
+Controles: `WASD`/flechas, `Ctrl` o `V` agacharse (más lento; da cobertura), `E` puerta y recoger, `Espacio` atacar, `Q` o `3`–`6` arma,
 `F` sentido, `Tab` mapa del piso, `Z` `X` `C` soltar bloque, `H` comer krill, `M` minimapa,
 `1`/`2` efectos, `R` recargar shaders y efectos, `P` pausa, `[` `]` volumen, `Esc` salir.
 
@@ -286,6 +307,7 @@ Controles: `WASD`/flechas, `E` puerta y recoger, `Espacio` atacar, `Q` o `3`–`
 - Descartado: almejas como fuente de recursos.
 
 ### Abierto
+- Roguelike o mapa diseñado por piezas.
 - Qué se necesita para bajar de piso.
 - Qué se conserva al morir.
 - De dónde sale el krill y cómo se obtienen las mejoras.

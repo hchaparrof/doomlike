@@ -5,6 +5,7 @@ import numpy as np
 import pygame
 
 SIZE = 64
+LEJOS = 28.0        # metros: más allá no se manda a la GPU
 NAMES = ["barril", "lampara", "planta"]
 
 
@@ -46,8 +47,11 @@ def sprite_data(level, viewer=None):
     names = names_for(level)
     sprites = level.sprites
     if viewer is not None:
-        sprites = sorted(sprites, key=lambda s: -np.linalg.norm(s["pos"] - viewer))
+        sprites = sorted((s for s in sprites if s["height"] > 0 and np.linalg.norm(s["pos"] - viewer) < LEJOS),
+                         key=lambda s: -np.linalg.norm(s["pos"] - viewer))
     rows = [[*s["pos"], s["width"], s["height"], names.index(s["name"]) + 256 * s.get("material", 0) + 1024 * s.get("efecto", 0)
              + 262144 * round(63 * s.get("valor", 0)), s["glow"], s["z"], s.get("giro", 0.0)]
             for s in sprites]
+    if viewer is not None:          # relleno: el shader corta en la primera capa negativa
+        rows += [[0, 0, 0, 0, -1, 0, 0, 0]] * (max(len(level.sprites), 1) - len(rows))
     return np.array(rows or [[0] * 8], np.float32)     # el buffer no puede estar vacío

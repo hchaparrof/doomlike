@@ -2,7 +2,7 @@ struct Uniforms {
     size: vec2f, pos: vec2f,
     angle: f32, half_tan: f32, count: u32, grid: f32,
     portal: vec2f, time: f32, effects: u32,
-    agua: f32, r0: f32, r1: f32, r2: f32,
+    agua: f32, ojo: f32, r1: f32, r2: f32,
 }
 struct Wall { seg: vec4f, color: vec4f, info: vec4f }     // color.a = sombra por orientación
 
@@ -71,7 +71,7 @@ const ABISMO = 6;
 fn abismo(ray: vec2f, d: f32) -> vec3f {
     for (var i = 1; i <= 24; i++) {
         let hondo = f32(i) * 0.06;                    // metros bajo el piso
-        let q = u.pos + d * (1.0 + 2.0 * hondo) * ray;
+        let q = u.pos + d * (1.0 + hondo / u.ojo) * ray;
         let luz = exp(-hondo * 1.6);
         let c = clamp(vec2i(floor(q * u.grid)), vec2i(0), vec2i(textureDimensions(zones)) - 1);
         if (i32(round(textureLoad(zones, c, 0).r * 255.0)) != ABISMO) {   // pared del foso
@@ -99,20 +99,21 @@ fn scene(pixel: vec2f) -> vec3f {
     for (var capa = 0u; capa < CAPAS; capa++) {
         let h = hits[u32(pixel.x) * CAPAS + capa];
         if (h.y < 0.0) { break; }
-        let z = 0.5 - y * h.x / focal;
+        let z = u.ojo - y * h.x / focal;
         if (z < 0.0 || z > 1.0) { break; }          // antes se llega al piso o al techo
         let wall = walls[u32(h.y)];
         let r = ray_for(pixel.x);
         let T = normalize(wall.seg.zw - wall.seg.xy);
         let hit_at = u.pos + h.x * r;
         var along = dot(hit_at, T);
-        let macizo = wall.info.x < -1.5;            // coral macizo
+        let fino = wall.info.x < -50.0;             // deja ver por detrás
+        let macizo = wall.info.x < -1.5 && !fino;   // coral macizo
         let codigo = u32(max(-wall.info.x - 2.0, 0.0));
         var alto = wall.info.w;
         if (macizo && alto < 0.99) { alto += 0.035 * sin(along * 11.0) * sin(along * 4.3); }
         if (z > alto) {                             // pasa por encima
-            if (y <= 0.0) { continue; }
-            let t = (0.5 - alto) * focal / y;       // ¿cae sobre la tapa?
+            if (y <= 0.0 || fino) { continue; }
+            let t = (u.ojo - alto) * focal / y;       // ¿cae sobre la tapa?
             if (t <= h.x || t > h.x + min(0.2 / max(abs(cross2(r, T)), 0.05), 0.5)) { continue; }
             let q = u.pos + t * r;
             var c = wall.color.rgb;
@@ -123,9 +124,14 @@ fn scene(pixel: vec2f) -> vec3f {
             return apply_effects(c * 1.2 / (1.0 + t * 0.12), vec3f(q, alto), t);
         }
         let p3 = vec3f(hit_at, z);
-        if (wall.info.z > 0.5 && hueco(along, z)) { continue; }     // se ve lo que hay detrás
+        if (!fino && wall.info.z > 0.5 && hueco(along, z)) { continue; }     // se ve lo que hay detrás
         var s = Surface(wall.color.rgb, 0.0);       // sin material: color liso
-        if (macizo) {
+        if (fino) {
+            cal_mirar(r, T, y / focal, alto);
+            let c = calado_color(u32(-wall.info.x - 100.0), vec2f(along, z / alto), u.time);
+            if (c.a < 0.5) { continue; }
+            s = Surface(c.rgb, 0.0);
+        } else if (macizo) {
             let shift = vec2f(dot(r, T), y / focal) / max(abs(cross2(r, T)), 0.3);
             let uv = coral_parallax(codigo % 4u, vec2f(along, 1.0 - z), shift);
             var c = coral_color(codigo % 4u, uv, codigo / 4u) * 1.15;
@@ -143,7 +149,7 @@ fn scene(pixel: vec2f) -> vec3f {
         prof = h.x;
         return mix(apply_effects(lit, p3, h.x), s.color, s.glow);
     }
-    let d = focal * 0.5 / max(abs(y), 0.5);
+    let d = focal * select(1.0 - u.ojo, u.ojo, y > 0.0) / max(abs(y), 0.5);
     let p = u.pos + d * ray_for(pixel.x);
     let cells = vec2i(textureDimensions(zones));
     let cell = clamp(vec2i(floor(p * u.grid)), vec2i(0), cells - 1);

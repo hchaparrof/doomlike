@@ -7,7 +7,7 @@ import pygame
 import wgpu
 from paredes import wall_data
 from particulas import Particulas
-from sprites import SIZE, atlas as sprite_atlas, sprite_data
+from sprites import SIZE, atlas as sprite_atlas, sprite_data, LEJOS
 from textures import NAMES, TEX, texture
 from world import HALF
 
@@ -16,6 +16,8 @@ SOFT = 3             # celdas por metro del mapa de color (menos = más difumina
 MAX_WIDTH = 8192
 MAX_WALLS = 8192     # caras (4 por cada línea del SVG)
 OVERLAY = 230
+CALADOS = {f"calado_{n}": i for i, n in enumerate(
+    ("fuego", "tubos", "hojas", "abanico", "anemona", "red", "jarcia"))}
 # data-material="coral_cerebro" (o "coral_cerebro_b" para el segundo color)
 CORALES = {f"coral_{n}{s}": i + 4 * t for t, s in enumerate(("", "_b"))
            for i, n in enumerate(("cerebro", "estrella", "porites", "organo"))}
@@ -24,6 +26,7 @@ CORALES = {f"coral_{n}{s}": i + 4 * t for t, s in enumerate(("", "_b"))
 class Renderer:
     def __init__(self, device, fmt, fov):
         self.device, self.half_tan = device, math.tan(fov / 2)
+        self.ojo = 0.5          # altura de la cámara
         self.agua = 0.25        # 0 piso, 1 techo
         self.fmt = fmt
         U = wgpu.BufferUsage
@@ -40,7 +43,7 @@ class Renderer:
         """Lee los .wgsl y crea los pipelines."""
         folder = Path(__file__).parent
         code = "".join((folder / name).read_text(encoding="utf-8")
-                       for name in ("shaders.wgsl", "materials.wgsl", "effects.wgsl", "sprites.wgsl", "corales.wgsl"))
+                       for name in ("shaders.wgsl", "materials.wgsl", "effects.wgsl", "sprites.wgsl", "corales.wgsl", "calados.wgsl"))
         module = self.device.create_shader_module(code=code)
         self.trace = self.device.create_compute_pipeline(
             layout="auto", compute={"module": module, "entry_point": "trace"})
@@ -90,7 +93,7 @@ class Renderer:
     def names(self, level):
         """Texturas del nivel: las fijas más las que pidan zonas y paredes."""
         used = {n for z in level.zones for n in z[1:]} | set(filter(None, level.material))
-        return NAMES + sorted(used - set(NAMES) - set(CORALES))
+        return NAMES + sorted(used - set(NAMES) - set(CORALES) - set(CALADOS) - {"solido"})
 
     def build(self, level):
         """Texturas de un nivel (se crean una sola vez)."""
@@ -158,16 +161,20 @@ class Renderer:
         walls =wall_data(level)
         # walls = self.wall_data(level)
         names, doors = self.names(level), set(level.doors)
-        info = np.array([[-2 - CORALES[m] if m in CORALES else names.index(m) if m else -1, i in doors, {"coral": 1, "vacio": 2}.get(m, 0), h]
+        info = np.array([[-100 - CALADOS[m] if m in CALADOS else -2 - CORALES[m] if m in CORALES else names.index(m) if m else -1, i in doors, 1 if m in CALADOS else {"coral": 1, "vacio": 2, "solido": 2}.get(m, 0), h]
                          for i, (m, h) in enumerate(zip(level.material, level.alto))], np.float32)
         walls = np.hstack([walls, np.repeat(info, 4, axis=0)]).astype(np.float32)
+        medio, radio = (level.a + level.b) / 2, np.linalg.norm(level.b - level.a, axis=1) / 2
+        walls = walls[np.repeat(np.linalg.norm(medio - pos, axis=1) - radio < LEJOS, 4)]
+        if not len(walls):
+            walls = np.zeros((4, 12), np.float32)
         if len(walls) > MAX_WALLS:
             raise ValueError("Demasiadas paredes: sube MAX_WALLS")
         queue = self.device.queue
         queue.write_buffer(self.walls, 0, walls)
         portal = level.portals[0]["pos"] if level.portals else (-1000, -1000)
         header = np.array([*size, *pos, angle, self.half_tan, 0, GRID,
-                           *portal, time, 0, self.agua, 0, 0, 0], np.float32)
+                           *portal, time, 0, self.agua, self.ojo, 0, 0], np.float32)
         header.view(np.uint32)[[6, 11]] = len(walls), effects
         queue.write_buffer(self.uniforms, 0, header)
         pixels = (np.frombuffer(pygame.image.tobytes(minimap, "RGBA"), np.uint8)
@@ -190,6 +197,7 @@ class Renderer:
         render.draw(3)
         render.end()
         self.particulas.agua = self.agua
+        self.particulas.ojo = self.ojo
         self.particulas.encode(encoder, target.create_view(), size, level, pos, angle,
                                time, self.half_tan)
         queue.submit([encoder.finish()])

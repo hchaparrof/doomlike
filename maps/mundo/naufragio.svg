@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" data-scale="64" width="768" height="768">
+  <rect class="zone" data-floor="madera" data-ceiling="cielo" x="100" y="100" width="568" height="568"/>
+  <line x1="150" y1="180" x2="450" y2="180" data-material="calado_jarcia"/>
+  <line x1="600" y1="300" x2="600" y2="560" data-material="calado_red"/>
+  <circle class="objeto" data-objeto="canon" cx="260" cy="400" data-angle="20" r="8"/>
+  <circle class="objeto" data-objeto="canon" cx="270" cy="540" data-angle="-15" r="8"/>
+  <circle class="objeto" data-objeto="anfora" cx="470" cy="620" r="8"/>
+</svg>

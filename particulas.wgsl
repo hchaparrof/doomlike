@@ -2,7 +2,7 @@
 struct U {
     size: vec2f, pos: vec2f,
     angle: f32, half_tan: f32, time: f32, dt: f32,
-    emisores: u32, cuadro: u32, agua: f32, r1: f32,   // agua: altura 0..1
+    emisores: u32, cuadro: u32, agua: f32, ojo: f32,   // agua: altura 0..1
     banco: array<vec4f, 3>,     // x, y, altura, fracción que queda
     marcha: array<vec4f, 3>,    // vx, vy, susto, -
     luz: array<vec4f, 4>,       // huecos del techo: x0, y0, x1, y1
@@ -246,7 +246,7 @@ fn proyectar(p: vec3f) -> vec3f {       // (pixel x, pixel y, profundidad)
     let d = dot(rel, adelante);
     let focal = u.size.x * 0.5 / u.half_tan;
     let k = focal / max(d, 0.05);
-    return vec3f(u.size.x * 0.5 + dot(rel, derecha) * k, u.size.y * 0.5 + (0.5 - p.z) * k, d);
+    return vec3f(u.size.x * 0.5 + dot(rel, derecha) * k, u.size.y * 0.5 + (u.ojo - p.z) * k, d);
 }
 
 @vertex
@@ -306,6 +306,13 @@ fn calado(along: f32, z: f32) -> bool {     // igual que hueco() en shaders.wgsl
     return v > 0.2 && z > 0.1 && z < 0.9;
 }
 
+fn agujero(info: vec4f, along: f32, z: f32) -> bool {
+    if (info.x < -50.0) {
+        return calado_color(u32(-info.x - 100.0), vec2f(along, z / info.w), u.time).a < 0.5;
+    }
+    return calado(along, z);
+}
+
 // Distancia a la primera pared opaca en ese píxel
 fn muro(pix: vec2f) -> f32 {
     let x = pix.x / u.size.x * 2.0 - 1.0;
@@ -316,9 +323,10 @@ fn muro(pix: vec2f) -> f32 {
         let h = hits[u32(pix.x) * 4u + k];
         if (h.y < 0.0) { break; }
         let w = walls[u32(h.y)];
-        let z = 0.5 - (pix.y - u.size.y * 0.5) * h.x / focal;
+        let z = u.ojo - (pix.y - u.size.y * 0.5) * h.x / focal;
         if (z > w.info.w) { continue; }     // la pared no llega tan alto
-        if (w.info.z > 0.5 && calado(dot(u.pos + h.x * rayo, normalize(w.seg.zw - w.seg.xy)), z)) { continue; }
+        cal_mirar(rayo, normalize(w.seg.zw - w.seg.xy), (u.ojo - z) / h.x, w.info.w);
+        if (w.info.z > 0.5 && agujero(w.info, dot(u.pos + h.x * rayo, normalize(w.seg.zw - w.seg.xy)), z)) { continue; }
         return h.x;
     }
     return 1e9;
@@ -346,7 +354,7 @@ fn fs_cortina(c: C) -> @location(0) vec4f {
     if (abs(den) < 1e-6) { discard; }
     let t = (w.x * e.y - w.y * e.x) / den;
     let k = (w.x * rayo.y - w.y * rayo.x) / den;
-    let z = 0.5 - (c.pos.y - u.size.y * 0.5) * t * u.half_tan / (u.size.x * 0.5);
+    let z = u.ojo - (c.pos.y - u.size.y * 0.5) * t * u.half_tan / (u.size.x * 0.5);
     if (t < 0.05 || k < 0.0 || k > 1.0 || z < 0.0 || z > 1.0 || t > muro(c.pos.xy)) { discard; }
     let a = k * length(e);
     let caida = z * 5.0 + u.time * 4.0;
@@ -375,9 +383,10 @@ fn fs(v: V) -> @location(0) vec4f {
         let h = hits[u32(pixel.x) * 4u + k];
         if (h.y < 0.0) { break; }
         let w = walls[u32(h.y)];
-        let z = 0.5 - (v.pos.y - u.size.y * 0.5) * h.x / focal;
+        let z = u.ojo - (v.pos.y - u.size.y * 0.5) * h.x / focal;
         if (z > w.info.w) { continue; }     // la pared no llega tan alto
-        if (w.info.z > 0.5 && calado(dot(u.pos + h.x * rayo, normalize(w.seg.zw - w.seg.xy)), z)) { continue; }
+        cal_mirar(rayo, normalize(w.seg.zw - w.seg.xy), (u.ojo - z) / h.x, w.info.w);
+        if (w.info.z > 0.5 && agujero(w.info, dot(u.pos + h.x * rayo, normalize(w.seg.zw - w.seg.xy)), z)) { continue; }
         if (v.depth > h.x) { discard; }
         cerca = clamp((h.x - v.depth) * 8.0, 0.0, 1.0);
         break;
@@ -385,7 +394,7 @@ fn fs(v: V) -> @location(0) vec4f {
     let r = length(v.uv);
     let tipo = u32(v.dato.x);
     // corte exacto en la superficie: nada acuático asoma por encima
-    let altura = 0.5 - (v.pos.y - u.size.y * 0.5) * v.depth / focal;
+    let altura = u.ojo - (v.pos.y - u.size.y * 0.5) * v.depth / focal;
     if (acuatico(tipo) && altura > u.agua) { discard; }
     var forma = smoothstep(1.0, 0.2, r);
     var rgb = v.color.rgb;

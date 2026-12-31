@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" data-scale="64" width="768" height="768">
+  <circle id="player" cx="384" cy="600" data-angle="-90" r="8"/>
+  <circle class="objeto" data-objeto="ancla" cx="384" cy="330" r="8"/>
+  <line x1="180" y1="180" x2="300" y2="140" data-material="coral_cerebro" data-height="0.65"/>
+  <line x1="468" y1="140" x2="590" y2="180" data-material="coral_porites_b" data-height="0.45"/>
+  <circle class="objeto" data-objeto="balde" cx="190" cy="540" r="8"/>
+</svg>

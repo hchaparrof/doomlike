@@ -9,6 +9,7 @@ from bestiario import CUADROS, FAUNA, RANGOS, TIPOS, UNICOS, VISTAS, nombres
 from world import collide
 
 CELDA = 0.25
+ALTURA_OJO = 0.5        # la fija main.py: lo que sea más bajo no tapa
 CLARO = 0.35                # distancia mínima del centro al eje de una pared
 
 
@@ -26,7 +27,7 @@ def toque_pared(level, p, q, macizo=False):
     m = ok & (t >= 0) & (t <= 1) & (k >= 0) & (k <= 1)
     m &= np.array([n != "vacio" for n in getattr(level, "material", [None] * len(level.a))])
     if not macizo and getattr(level, "alto", None):     # vista y balas pasan sobre lo bajo
-        m &= np.array(level.alto) >= 0.5
+        m &= np.array(level.alto) >= ALTURA_OJO
     return float(t[m].min()) if m.any() else None
 
 

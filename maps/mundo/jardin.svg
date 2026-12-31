@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" data-scale="64" width="768" height="768">
+  <rect class="zone" data-floor="pasto" data-ceiling="cielo" x="0" y="0" width="768" height="768"/>
+  <line x1="150" y1="160" x2="320" y2="240" data-material="calado_tubos" data-height="0.8"/>
+  <line x1="460" y1="250" x2="640" y2="200" data-material="calado_hojas" data-height="0.7"/>
+  <line x1="200" y1="520" x2="340" y2="640" data-material="coral_cerebro_b"/>
+  <circle class="objeto" data-objeto="esponjas" cx="520" cy="540" r="8"/>
+</svg>
