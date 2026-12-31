@@ -47,7 +47,8 @@ desktop.ini
 # Pygame / desarrollo
 *.prof
 *.pstats
-
+*.png
+*.PNG
 # Jupyter
 .ipynb_checkpoints/
 
