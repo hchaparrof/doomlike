@@ -19,6 +19,9 @@ def image(name):
         if file.exists():
             break
     else:
+        if name.startswith("obj_"):     # objetos: generados en memoria
+            from crear_objetos import imagen
+            return imagen(name)
         surf = pygame.Surface((SIZE, SIZE), pygame.SRCALPHA)
         surf.fill((255, 0, 255, 255))       # no hay imagen: se nota
         return surf

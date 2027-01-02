@@ -6,12 +6,14 @@ import pygame
 
 import main
 import sonidos
-from armas import Combate, Jugador
+from armas import ARMAS, Combate, Jugador
 import arte
 import sprites
 import voces
 from marioneta import crear
 from krill import Banco
+from pase_arma import PaseArma
+from vista_arma import VistaArma
 from decorado import adornar
 from hud import H as H_HUD, W as W_HUD, Hud, PaseHud
 from odio import TOPE, Odio
@@ -69,10 +71,17 @@ class Juego(main.Game):
         voces.registrar(self.audio)
         self.hud = Hud()
         pase = PaseHud(self.renderer.device, self.renderer.fmt)
+        self.vista = VistaArma()
+        pase_arma = PaseArma(self.renderer.device, self.renderer.fmt)
         dibujar_escena = self.renderer.draw
 
         def dibujar(target, *args):
             dibujar_escena(target, *args)
+            if self.jugador.vida > 0 and not self.ganado:
+                piso = self.partida.piso.numero       # más hondo, más azul y oscuro
+                luz = tuple(np.interp(piso, (1, 5), par) for par in ((0.75, 0.2), (0.85, 0.3), (0.8, 0.45)))
+                pase_arma.dibujar(target, args[0], self.vista, self.last - self.start,
+                                  luz, self.renderer.agua)
             pase.dibujar(target, self._hud())
         self.renderer.draw = dibujar
 
@@ -280,9 +289,12 @@ class Juego(main.Game):
                 self.jugador.cambiar()
             elif key in ("3", "4", "5", "6"):
                 self.jugador.cambiar(["cuchillo", "pistola", "escopeta", "lanzador"][int(key) - 3])
+            elif key == "t":
+                self.vista.alternar_estilo()
             elif key == "r":
                 from marioneta import compilar_efectos
                 compilar_efectos()      # antes de que Game recargue los shaders
+                self.vista.recargar()
             elif key == "f":
                 self.sentido = 4.0
             elif key == "enter" and (self.jugador.vida <= 0 or self.ganado):
@@ -301,7 +313,10 @@ class Juego(main.Game):
             self._entrar()
         c = self.combate
         if " " in self.keys:
-            c.atacar(self.pos, self.angle)
+            if c.atacar(self.pos, self.angle):
+                self.vista.disparar()
+            elif self.jugador.espera <= 0:        # sin munición
+                self.vista.vacio()
         c.actualizar(dt, self.pos)
         for e in c.enemigos:                        # no atravesar enemigos
             v = self.pos - e.pos
@@ -313,10 +328,35 @@ class Juego(main.Game):
         self._sprites()
         self._particulas()
         self._krill(dt)
+        self._arma(dt, antes)
         for nombre, pos in c.eventos:
             self.audio.play(nombre, pos=pos)
         c.eventos.clear()
         self._objetivos()
+
+    def _arma(self, dt, antes):
+        """Anima el arma en pantalla y reparte sus sonidos y burbujas."""
+        j, v = self.jugador, self.vista
+        a = ARMAS[j.arma].municion
+        cambia = v.nombre is not None and j.arma != (v.pedida or v.nombre)
+        avance = float(np.linalg.norm(self.pos - antes))
+        if avance > 0.5:                                   # teletransporte
+            avance = 0.0
+        giro = (self.angle - self.angulo_antes + np.pi) % (2 * np.pi) - np.pi
+        self.angulo_antes = self.angle
+        v.actualizar(dt, j.arma, j.municion[a] if a else None, avance, giro)
+        if cambia:                                         # no se dispara mientras se cambia
+            j.espera = max(j.espera, v.duracion(v.nombre, "guardar") + v.duracion(j.arma, "sacar"))
+        for nombre in v.sonidos:
+            self.audio.play(nombre)
+        frente = np.array([np.cos(self.angle), np.sin(self.angle)])
+        boca = self.pos + frente * 0.45 + np.array([-frente[1], frente[0]]) * 0.12
+        for tipo, cantidad in v.mundo:
+            self.renderer.particulas.emitir(tipo, boca, z=self.renderer.ojo - 0.08, cantidad=cantidad)
+        v.sonidos.clear()
+        v.mundo.clear()
+
+    angulo_antes = 0.0
 
     def _sprites(self):
         for e in self.combate.enemigos:
@@ -396,6 +436,7 @@ class Juego(main.Game):
         piso, _ = self.partida.ubicar(self.sala)
         jefe = next((e for e in self.combate.enemigos if e.tipo == "jefe"), None)
         final = "Has muerto" if self.jugador.vida <= 0 else "Victoria" if self.ganado else None
+        self.hud.mostrar_arma = not (self.vista.tiene(self.jugador.arma) or self.vista.modelo)
         surf = self.hud.dibujar(self.jugador, self.last - self.start, piso.numero,
                                 piso.numero in self.partida.llaves, jefe, final)
         sala = self.partida.ubicar(self.sala)[1]

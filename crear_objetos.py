@@ -1,10 +1,8 @@
-"""Imágenes de los objetos (color y normales).   python crear_objetos.py"""
-from pathlib import Path
-
+"""Imágenes de los objetos (color y normales), generadas en memoria: no escribe archivos."""
 import numpy as np
 import pygame
 
-CARPETA = Path(__file__).parent / "textures" / "sprites"
+IMAGENES = {}               # nombre -> Surface; se llena la primera vez que se pide una
 rng = np.random.default_rng(7)
 # u: -1..1 a lo ancho; v: 0 (suelo) .. 1 (arriba)
 U, V = np.meshgrid((np.arange(64) + 0.5) / 32 - 1, 1 - (np.arange(64) + 0.5) / 64)
@@ -71,11 +69,10 @@ class Lienzo:
         borde = m & (self.n[..., 2] < 0.35)
         col[borde] *= 0.55                                  # contorno oscuro
         col *= (0.55 + 0.45 * np.clip(V / 0.2, 0, 1))[..., None]
-        CARPETA.mkdir(parents=True, exist_ok=True)
         for sufijo, rgb in (("", col * 255), ("#n", (n * 0.5 + 0.5) * 255)):
             datos = np.dstack([np.clip(rgb, 0, 255), m * 255]).astype(np.uint8)
             img = pygame.image.frombytes(datos.tobytes(), (64, 64), "RGBA")
-            pygame.image.save(img, str(CARPETA / f"{nombre}{sufijo}.png"))
+            IMAGENES[nombre + sufijo] = img
 
 
 def c(r, g, b):
@@ -145,6 +142,7 @@ def crear():
     l.guardar("obj_canon_cuna")
 
 
-if __name__ == "__main__":
-    crear()
-    print("Objetos creados en", CARPETA)
+def imagen(nombre):
+    if not IMAGENES:
+        crear()
+    return IMAGENES[nombre]

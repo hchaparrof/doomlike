@@ -93,7 +93,7 @@ class Renderer:
     def names(self, level):
         """Texturas del nivel: las fijas más las que pidan zonas y paredes."""
         used = {n for z in level.zones for n in z[1:]} | set(filter(None, level.material))
-        return NAMES + sorted(used - set(NAMES) - set(CORALES) - set(CALADOS) - {"solido"})
+        return NAMES + sorted(used - set(NAMES) - set(CORALES) - set(CALADOS))
 
     def build(self, level):
         """Texturas de un nivel (se crean una sola vez)."""

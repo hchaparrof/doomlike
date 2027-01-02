@@ -84,7 +84,8 @@ class Hud:
         s.fill((0, 0, 0, 0))
         if jugador.golpeado:
             s.fill((180, 0, 0, int(jugador.golpeado * 300)))
-        self.arma(jugador, t)
+        if getattr(self, "mostrar_arma", True):      # las migradas van en pase_arma.py
+            self.arma(jugador, t)
         pygame.draw.circle(s, (255, 255, 255), (W // 2, H // 2), 2)
         pygame.draw.rect(s, (0, 0, 0, 170), (8, H - 36, 150, 28))
         pygame.draw.rect(s, (190, 50, 40), (14, H - 30, jugador.vida * 1.38, 16))

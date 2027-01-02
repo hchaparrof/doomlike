@@ -39,6 +39,7 @@ Estado: diciembre de 2026.
 | `decorado.py` | Huecos de sol y cascadas en las salas |
 | `krill.py` | Bancos de krill: movimiento y choque en CPU |
 | `hud.py` | HUD 480×300 con pase wgpu propio |
+| `vista_arma.py`, `pase_arma.py`, `arma/` | Arma en primera persona; ver `DISENO_armas.md` |
 | `gpu.py` | Renderizador |
 | `shaders.wgsl` | Rayos (compute), escena, cielo, abismo, coral |
 | `materials.wgsl` | Material por textura y paralaje |

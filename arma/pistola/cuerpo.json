@@ -1,0 +1,22 @@
+{
+  "origen": [322, 180], "tam": 450,
+  "puntos": {"boca": ["cuerpo", 107.1, 95.5], "escape": ["corredera", 178.5, 115.1]},
+  "partes": [
+    {"nombre": "todo", "eje": [203.0, 293.2]},
+    {"nombre": "fogonazo", "img": "fogonazo", "padre": "arma", "prof": 0.3, "relieve": 0, "glow": 1, "alfa": 0, "efecto": "fogonazo", "eje": [107.1, 95.5]},
+    {"nombre": "dedos", "img": "_manos/dedos", "padre": "todo", "prof": 0.5, "relieve": 0.015, "en": [149.7, 185.7]},
+    {"nombre": "gatillo", "img": "gatillo", "padre": "arma", "prof": 0.45, "relieve": 0},
+    {"nombre": "empunadura", "img": "empunadura", "padre": "arma", "prof": 0.5, "relieve": 0.006},
+    {"nombre": "cuerpo", "img": "cuerpo", "padre": "arma", "prof": 0.4, "relieve": 0.006},
+    {"nombre": "corredera", "img": "corredera", "padre": "arma", "prof": 0.45, "relieve": 0.006, "eje": [163.7, 136.7]},
+    {"nombre": "percebes", "img": "percebes", "padre": "corredera", "prof": 0.45, "relieve": 0.03},
+    {"nombre": "manometro", "img": "manometro", "padre": "corredera", "prof": 0.48, "relieve": 0.012},
+    {"nombre": "aguja", "img": "aguja", "padre": "manometro", "prof": 0.5, "relieve": 0, "eje": [163.7, 136.7]},
+    {"nombre": "tanque", "img": "tanque", "padre": "arma", "prof": 0.55, "relieve": 0.006},
+    {"nombre": "nivel", "img": "nivel", "padre": "arma", "prof": 0.55, "relieve": 0, "glow": 0.6, "efecto": "aire"},
+    {"nombre": "antebrazo", "img": "_manos/antebrazo", "padre": "todo", "prof": 0.8, "relieve": 0.015, "en": [149.7, 185.7]},
+    {"nombre": "palma", "img": "_manos/palma", "padre": "todo", "prof": 0.65, "relieve": 0.015, "en": [149.7, 185.7]},
+    {"nombre": "pulgar", "img": "_manos/pulgar", "padre": "todo", "prof": 0.7, "relieve": 0.015, "en": [149.7, 185.7]},
+    {"nombre": "arma", "padre": "todo", "eje": [149.7, 185.7]}
+  ]
+}
